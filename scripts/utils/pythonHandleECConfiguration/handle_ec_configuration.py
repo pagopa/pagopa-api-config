@@ -16,7 +16,7 @@ indicate nella colonna "Azione":
 
 Le azioni di creazione non rimuovono gli IBAN o i collegamenti preesistenti.
 L'IBAN e' attivo, valido da domani e,
-in assenza di una scadenza esplicita, scade tra 365 giorni. //TODO scadenza 2099
+in assenza di una scadenza esplicita, scade il 31/12/2099.
 Al primo errore si passa alla riga successiva.
 
 Al termine viene generato un file Excel di report con l'esito (OK/KO) evidenziato
@@ -106,7 +106,8 @@ PROVINCIA_FALLBACK = "IT"
 
 STATION_AUX_DIGIT = 3
 STATION_APPLICATION_CODE = None
-STATION_SEGREGATION_CODE = 0  # "00" nel formato a due cifre; l'API richiede un intero. //TODO retry segregation code +1 finche non ne trova uno usabile (errore HTTP chiamata relazione ente-stazione) MAX. 45
+STATION_SEGREGATION_CODE = 0  # "00" nel formato a due cifre; l'API richiede un intero.
+STATION_MAX_SEGREGATION_CODE = 45
 STATION_DEFAULT_FLAGS = {
     "mod4": False,
     "broadcast": False,
@@ -117,7 +118,7 @@ STATION_DEFAULT_FLAGS = {
 
 IBAN_DESCRIPTION = "IBAN"
 IBAN_ACTIVATION_DAYS_OFFSET = 1
-IBAN_EXPIRATION_DAYS_OFFSET = 365
+IBAN_DEFAULT_DUE_DATE = date(2099, 12, 31)
 
 # Nomi colonne Excel (normalizzati: spazi multipli/finali rimossi)
 COL_RAGIONE_SOCIALE = "Ragione Sociale"
@@ -273,7 +274,7 @@ def action_create_ci_station(row):
     aux_digit = to_int(cell(row, COL_AUX_DIGIT))
     aux_digit = STATION_AUX_DIGIT if aux_digit is None else aux_digit
     if aux_digit not in (0, 3):
-        raise StepError("Aux Digit deve essere 0 o 3 con Codice Segregazione fisso a 00")
+        raise StepError("Aux Digit deve essere 0 o 3")
 
     application_code = to_int(cell(row, COL_APPLICATION_CODE))
     if application_code is None:
@@ -282,24 +283,34 @@ def action_create_ci_station(row):
     payload = {
         "station_code": station_code,
         "aux_digit": aux_digit,
-        "segregation_code": STATION_SEGREGATION_CODE,
         **STATION_DEFAULT_FLAGS,
     }
     if application_code is not None:
         payload["application_code"] = application_code
 
-    response = requests.post(
-        URL_CREATE_CI_STATION.format(creditorinstitutioncode=quote(cf, safe="")),
-        headers=HEADERS_JSON,
-        json=payload,
-        verify=VERIFY_SSL,
-        timeout=REQUEST_TIMEOUT,
-    )
-    if response.status_code == 201:
-        return f"relazione con {station_code} creata"
-    if response.status_code == 409:
-        return f"relazione con {station_code} già presente"
-    raise StepError(error_detail(response))
+    for segregation_code in range(STATION_SEGREGATION_CODE, STATION_MAX_SEGREGATION_CODE + 1):
+        response = requests.post(
+            URL_CREATE_CI_STATION.format(creditorinstitutioncode=quote(cf, safe="")),
+            headers=HEADERS_JSON,
+            json={**payload, "segregation_code": segregation_code},
+            verify=VERIFY_SSL,
+            timeout=REQUEST_TIMEOUT,
+        )
+        if response.status_code == 201:
+            return f"relazione con {station_code} creata"
+        detail = error_detail(response)
+        if response.status_code == 409:
+            if "segregationcode already exists" in detail.casefold():
+                if segregation_code == STATION_MAX_SEGREGATION_CODE:
+                    raise StepError(
+                        f"Codici Segregazione da {STATION_SEGREGATION_CODE:02d} "
+                        f"a {STATION_MAX_SEGREGATION_CODE:02d} esauriti: {detail}"
+                    )
+                time.sleep(SLEEP_BETWEEN_CALLS)
+                continue
+            if "relation station-ci" in detail.casefold() and "already exists" in detail.casefold():
+                return f"relazione con {station_code} già presente"
+        raise StepError(detail)
 
 
 def get_iban_due_date(row):
@@ -329,7 +340,7 @@ def action_create_iban(row):
         raise StepError("Formato IBAN non valido")
     today = date.today()
     validity_date = today + timedelta(days=IBAN_ACTIVATION_DAYS_OFFSET)
-    due_date = get_iban_due_date(row) or (today + timedelta(days=IBAN_EXPIRATION_DAYS_OFFSET))
+    due_date = get_iban_due_date(row) or IBAN_DEFAULT_DUE_DATE
     if due_date <= validity_date:
         raise StepError(f"{COL_IBAN_DUE_DATE} deve essere successiva alla data di attivazione")
 

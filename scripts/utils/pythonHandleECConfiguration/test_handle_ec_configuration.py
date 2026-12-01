@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -62,6 +63,109 @@ class RetryTest(unittest.TestCase):
         self.assertEqual(status, "KO")
         self.assertIn("svuotare Esito", reason)
         post.assert_not_called()
+
+
+class CreateIbanTest(unittest.TestCase):
+    def test_default_due_date_is_2099_and_explicit_date_takes_precedence(self):
+        for value, expected in ((None, "2099-12-31"), ("2035-06-30", "2035-06-30")):
+            with self.subTest(due_date=value), patch.object(config, "date", wraps=date) as today, \
+                    patch.object(config.requests, "post", return_value=Mock(status_code=201)) as post:
+                today.today.return_value = date(2026, 12, 1)
+                row = pd.Series({
+                    config.COL_CODICE_FISCALE: "12345678901",
+                    config.COL_IBAN: "IT60X0542811101000000123456",
+                    config.COL_IBAN_DUE_DATE: value,
+                })
+                self.assertEqual(config.action_create_iban(row), "IBAN registrato")
+                payload = post.call_args.kwargs["json"]
+                self.assertEqual(payload["due_date"], f"{expected}T00:00:00.000Z")
+                self.assertEqual(payload["validity_date"], "2026-12-02T00:00:00.000Z")
+
+
+class CreateStationTest(unittest.TestCase):
+    def setUp(self):
+        self.row = pd.Series({
+            config.COL_CODICE_FISCALE: "12345678901",
+            config.COL_STAZIONE: "STAZIONE_TEST",
+        })
+        self.conflict = Mock(status_code=409)
+        self.conflict.json.return_value = {
+            "title": "Bad Relation info",
+            "detail": "SegregationCode already exists",
+        }
+
+    def test_segregation_conflicts_increment_code_and_each_row_restarts_at_zero(self):
+        row = self.row.copy()
+        row[config.COL_APPLICATION_CODE] = "12"
+        with patch.object(config.time, "sleep") as sleep, patch.object(config.requests, "post") as post:
+            post.side_effect = [self.conflict, self.conflict, Mock(status_code=201)]
+            self.assertEqual(config.action_create_ci_station(row), "relazione con STAZIONE_TEST creata")
+            payloads = [call.kwargs["json"] for call in post.call_args_list]
+            self.assertEqual([payload["segregation_code"] for payload in payloads], [0, 1, 2])
+            for call in post.call_args_list:
+                self.assertEqual(
+                    call.args[0], config.BASE_URL + "/creditorinstitutions/12345678901/stations"
+                )
+                self.assertEqual(call.kwargs["json"]["application_code"], 12)
+                self.assertEqual(call.kwargs["json"]["station_code"], "STAZIONE_TEST")
+                self.assertEqual(call.kwargs["json"]["aux_digit"], 3)
+            self.assertEqual(sleep.call_count, 2)
+            post.reset_mock()
+            post.side_effect = [Mock(status_code=201)]
+            config.action_create_ci_station(row)
+            self.assertEqual(post.call_args.kwargs["json"]["segregation_code"], 0)
+
+    def test_last_segregation_code_is_45_and_exhaustion_is_an_error(self):
+        for available in (True, False):
+            with self.subTest(code_45_available=available), patch.object(config.time, "sleep") as sleep, \
+                    patch.object(config.requests, "post") as post:
+                post.side_effect = [self.conflict] * 45 + [
+                    Mock(status_code=201) if available else self.conflict
+                ]
+                if available:
+                    self.assertEqual(
+                        config.action_create_ci_station(self.row), "relazione con STAZIONE_TEST creata"
+                    )
+                else:
+                    with self.assertRaisesRegex(
+                        config.StepError, "Codici Segregazione da 00 a 45 esauriti: HTTP 409"
+                    ):
+                        config.action_create_ci_station(self.row)
+                self.assertEqual(
+                    [call.kwargs["json"]["segregation_code"] for call in post.call_args_list],
+                    list(range(46)),
+                )
+                self.assertEqual(sleep.call_count, 45)
+
+    def test_unrelated_http_errors_are_not_retried_or_treated_as_existing_relations(self):
+        for status, detail in (
+            (400, "SegregationCode already exists"),
+            (401, "Unauthorized"),
+            (403, "Forbidden"),
+            (500, "Internal Server Error"),
+            (409, "ApplicationCode already exists"),
+        ):
+            with self.subTest(status=status, detail=detail), patch.object(config.time, "sleep") as sleep, \
+                    patch.object(config.requests, "post") as post:
+                post.return_value.status_code = status
+                post.return_value.json.return_value = {"detail": detail}
+                with self.assertRaisesRegex(config.StepError, f"HTTP {status} - {detail}"):
+                    config.action_create_ci_station(self.row)
+                post.assert_called_once()
+                sleep.assert_not_called()
+
+    def test_existing_relation_is_successful_without_retry(self):
+        with patch.object(config.time, "sleep") as sleep, patch.object(config.requests, "post") as post:
+            post.return_value.status_code = 409
+            post.return_value.json.return_value = {
+                "detail": "Relation Station-CI between Creditor Institution with code 12345678901 "
+                          "and Station with code STAZIONE_TEST already exists",
+            }
+            self.assertEqual(
+                config.action_create_ci_station(self.row), "relazione con STAZIONE_TEST già presente"
+            )
+            post.assert_called_once()
+            sleep.assert_not_called()
 
 
 class DeleteTest(unittest.TestCase):
