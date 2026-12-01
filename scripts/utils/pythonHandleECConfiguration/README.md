@@ -40,9 +40,14 @@ Lo script legge il primo foglio, con le intestazioni alla riga 2. Nella colonna 
 - `Aggiornamento IBAN e Stazione`
 - `Nuovo Censimento Ente e IBAN`
 - `Nuovo Censimento IBAN`
+- `Cancellazione Ente`
+- `Cancellazione IBAN`
+- `Cancellazione Stazione`
 - `Nessuna azione`
 
 Per `Nuovo Censimento Ente e IBAN` indica anche la `Stazione`: lo script censisce l'ente, crea la relazione con la stazione e poi registra l'IBAN.
+
+Le cancellazioni richiedono il `Codice Fiscale`. `Cancellazione IBAN` elimina l'IBAN indicato nella colonna `IBAN`; `Cancellazione Stazione` elimina solo la relazione con la stazione indicata in `Stazione`, non la stazione stessa. `Cancellazione Ente` richiede entrambe le colonne: elimina prima l'IBAN indicato, poi la relazione con la stazione indicata e infine l'ente, senza cercare altri IBAN o relazioni. Al primo errore la sequenza si interrompe; anche HTTP 404 viene riportato come errore.
 
 Nella stessa esecuzione, le righe successive con lo stesso codice fiscale vengono saltate e segnate `KO` con motivazione `Ente Duplicato nel file`, anche se la prima riga è fallita. Nei report di retry, anche le righe già `OK` sono considerate per il controllo dei duplicati.
 

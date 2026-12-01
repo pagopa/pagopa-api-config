@@ -8,11 +8,15 @@ indicate nella colonna "Azione":
     D - Nuovo Censimento Ente e IBAN: censisce l'ente, lo collega alla stazione indicata
         nella colonna "Stazione", poi registra l'IBAN
     E - Nuovo Censimento IBAN: registra l'IBAN
-    F - Nessuna azione: non effettua chiamate
+    F - Cancellazione Ente: elimina l'IBAN indicato, la relazione con la stazione,
+        poi l'ente
+    G - Cancellazione IBAN: elimina l'IBAN indicato
+    H - Cancellazione Stazione: elimina la relazione con la stazione indicata
+    I - Nessuna azione: non effettua chiamate
 
-Non vengono rimossi gli IBAN o i collegamenti preesistenti. Non occorre
-compilare "Operazione IBAN". L'IBAN e' attivo, valido da domani e,
-in assenza di una scadenza esplicita, scade tra 365 giorni.
+Le azioni di creazione non rimuovono gli IBAN o i collegamenti preesistenti.
+L'IBAN e' attivo, valido da domani e,
+in assenza di una scadenza esplicita, scade tra 365 giorni. //TODO scadenza 2099
 Al primo errore si passa alla riga successiva.
 
 Al termine viene generato un file Excel di report con l'esito (OK/KO) evidenziato
@@ -68,6 +72,9 @@ SUBSCRIPTION_KEY = ENVIRONMENTS[ENV]["subscription_key"]
 URL_CREATE_CI = f"{BASE_URL}/creditorinstitutions"
 URL_CREATE_CI_STATION = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}/stations"
 URL_CREATE_IBAN = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}/ibans"
+URL_DELETE_CI = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}"
+URL_DELETE_CI_STATION = f"{URL_CREATE_CI_STATION}/{{stationcode}}"
+URL_DELETE_IBAN = f"{URL_CREATE_IBAN}/{{ibanValue}}"
 
 VERIFY_SSL = False
 REQUEST_TIMEOUT = 60  # secondi
@@ -87,7 +94,10 @@ ACTIONS = {
     "C": "Aggiornamento IBAN e Stazione",
     "D": "Nuovo Censimento Ente e IBAN",
     "E": "Nuovo Censimento IBAN",
-    "F": "Nessuna azione",
+    "F": "Cancellazione Ente",
+    "G": "Cancellazione IBAN",
+    "H": "Cancellazione Stazione",
+    "I": "Nessuna azione",
 }
 ACTION_CODES = {description.casefold(): code for code, description in ACTIONS.items()}
 
@@ -96,7 +106,7 @@ PROVINCIA_FALLBACK = "IT"
 
 STATION_AUX_DIGIT = 3
 STATION_APPLICATION_CODE = None
-STATION_SEGREGATION_CODE = 0  # "00" nel formato a due cifre; l'API richiede un intero.
+STATION_SEGREGATION_CODE = 0  # "00" nel formato a due cifre; l'API richiede un intero. //TODO retry segregation code +1 finche non ne trova uno usabile (errore HTTP chiamata relazione ente-stazione) MAX. 45
 STATION_DEFAULT_FLAGS = {
     "mod4": False,
     "broadcast": False,
@@ -342,6 +352,60 @@ def action_create_iban(row):
     raise StepError(error_detail(response))
 
 
+def action_delete_iban(row):
+    cf = get_fiscal_code(row)
+    iban = cell(row, COL_IBAN)
+    if iban is None:
+        raise StepError("IBAN mancante")
+    iban = "".join(iban.split()).upper()
+
+    response = requests.delete(
+        URL_DELETE_IBAN.format(
+            creditorinstitutioncode=quote(cf, safe=""),
+            ibanValue=quote(iban, safe=""),
+        ),
+        headers=HEADERS_AUTH,
+        verify=VERIFY_SSL,
+        timeout=REQUEST_TIMEOUT,
+    )
+    if response.status_code == 200:
+        return "IBAN cancellato"
+    raise StepError(error_detail(response))
+
+
+def action_delete_ci_station(row):
+    cf = get_fiscal_code(row)
+    station_code = cell(row, COL_STAZIONE)
+    if station_code is None:
+        raise StepError("Stazione mancante")
+
+    response = requests.delete(
+        URL_DELETE_CI_STATION.format(
+            creditorinstitutioncode=quote(cf, safe=""),
+            stationcode=quote(station_code, safe=""),
+        ),
+        headers=HEADERS_AUTH,
+        verify=VERIFY_SSL,
+        timeout=REQUEST_TIMEOUT,
+    )
+    if response.status_code == 200:
+        return f"relazione con {station_code} cancellata"
+    raise StepError(error_detail(response))
+
+
+def action_delete_ci(row):
+    cf = get_fiscal_code(row)
+    response = requests.delete(
+        URL_DELETE_CI.format(creditorinstitutioncode=quote(cf, safe="")),
+        headers=HEADERS_AUTH,
+        verify=VERIFY_SSL,
+        timeout=REQUEST_TIMEOUT,
+    )
+    if response.status_code == 200:
+        return "ente cancellato"
+    raise StepError(error_detail(response))
+
+
 ACTION_STEPS = {
     "A": (("IBAN", action_create_iban),),
     "B": (("Stazione", action_create_ci_station),),
@@ -352,7 +416,14 @@ ACTION_STEPS = {
         ("IBAN", action_create_iban),
     ),
     "E": (("IBAN", action_create_iban),),
-    "F": (),
+    "F": (
+        ("IBAN", action_delete_iban),
+        ("Stazione", action_delete_ci_station),
+        ("Ente", action_delete_ci),
+    ),
+    "G": (("IBAN", action_delete_iban),),
+    "H": (("Stazione", action_delete_ci_station),),
+    "I": (),
 }
 
 # =============================================================================
@@ -524,15 +595,18 @@ def main():
     print("🚀 Inizio elaborazione...\n")
     for excel_row, row in df.iterrows():
         label = cell(row, COL_RAGIONE_SOCIALE) or cell(row, COL_CODICE_FISCALE) or "N/A"
-        cf = get_fiscal_code(row)
+        cf = cell(row, COL_CODICE_FISCALE)
+        if cf is not None:
+            cf = get_fiscal_code(row)
         if (cell(row, COL_ESITO) or "").upper() == "OK":
-            seen_codes.add(cf)
+            if cf is not None:
+                seen_codes.add(cf)
             results.append(("OK", cell(row, COL_MOTIVAZIONE) or "", cell(row, COL_DETTAGLIO) or ""))
             skipped_ok += 1
             print(f"⏭️ [riga {excel_row}] {label}: già OK, saltata")
             continue
 
-        if cf in seen_codes:
+        if cf is not None and cf in seen_codes:
             detail = cell(row, COL_DETTAGLIO) or ""
             reason = cell(row, COL_MOTIVAZIONE) or ""
             if detail and reason and reason != DUPLICATE_REASON:
@@ -542,8 +616,8 @@ def main():
             results.append(("KO", DUPLICATE_REASON, detail))
             print(f"❌ [riga {excel_row}] {label}: KO {DUPLICATE_REASON}")
             continue
-
-        seen_codes.add(cf)
+        if cf is not None:
+            seen_codes.add(cf)
 
         try:
             esito, motivazione, dettaglio = process_row(row)
