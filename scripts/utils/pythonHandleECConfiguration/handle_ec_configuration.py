@@ -2,17 +2,17 @@
 Elabora un file Excel di enti creditori ed esegue, per ogni riga, le azioni
 indicate nella colonna "Azione":
 
-    A - Aggiornamento IBAN: registra il nuovo IBAN
-    B - Aggiornamento Stazione: crea la relazione con la stazione indicata
-    C - Aggiornamento IBAN e Stazione: crea la relazione, poi registra l'IBAN
-    D - Nuovo Censimento Ente e IBAN: censisce l'ente, lo collega alla stazione indicata
+    A - Nessuna azione: non effettua chiamate
+    B - Aggiornamento IBAN: registra il nuovo IBAN
+    C - Aggiornamento Stazione: crea la relazione con la stazione indicata
+    D - Aggiornamento IBAN e Stazione: crea la relazione, poi registra l'IBAN
+    E - Nuovo Censimento Ente e IBAN: censisce l'ente, lo collega alla stazione indicata
         nella colonna "Stazione", poi registra l'IBAN
-    E - Nuovo Censimento IBAN: registra l'IBAN
-    F - Cancellazione Ente: elimina l'IBAN indicato, la relazione con la stazione,
+    F - Nuovo Censimento IBAN: registra l'IBAN
+    G - Cancellazione Ente: elimina l'IBAN indicato, la relazione con la stazione,
         poi l'ente
-    G - Cancellazione IBAN: elimina l'IBAN indicato
-    H - Cancellazione Stazione: elimina la relazione con la stazione indicata
-    I - Nessuna azione: non effettua chiamate
+    H - Cancellazione IBAN: elimina l'IBAN indicato
+    I - Cancellazione Stazione: elimina la relazione con la stazione indicata
 
 Le azioni di creazione non rimuovono gli IBAN o i collegamenti preesistenti.
 L'IBAN e' attivo, valido da domani e,
@@ -53,15 +53,15 @@ ENV = os.getenv("APICONFIG_ENV", "DEV")
 
 ENVIRONMENTS = {
     "DEV": {
-        "base_url": "https://api.dev.platform.pagopa.it/apiconfig/api/v1",
+        "base_url": "https://api.dev.platform.pagopa.it/apiconfig/auth/api/v1",
         "subscription_key": os.getenv("APICONFIG_SUBKEY_DEV", ""),
     },
     "UAT": {
-        "base_url": "https://api.uat.platform.pagopa.it/apiconfig/api/v1",
+        "base_url": "https://api.uat.platform.pagopa.it/apiconfig/auth/api/v1",
         "subscription_key": os.getenv("APICONFIG_SUBKEY_UAT", ""),
     },
     "PROD": {
-        "base_url": "https://api.platform.pagopa.it/apiconfig/api/v1",
+        "base_url": "https://api.platform.pagopa.it/apiconfig/auth/api/v1",
         "subscription_key": os.getenv("APICONFIG_SUBKEY_PROD", ""),
     },
 }
@@ -72,9 +72,13 @@ SUBSCRIPTION_KEY = ENVIRONMENTS[ENV]["subscription_key"]
 URL_CREATE_CI = f"{BASE_URL}/creditorinstitutions"
 URL_CREATE_CI_STATION = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}/stations"
 URL_CREATE_IBAN = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}/ibans"
+URL_GET_CI_STATIONS = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}/stations"
+URL_GET_IBANS = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}/ibans/list?page=0"
+URL_GET_ENCODINGS = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}/encodings"
 URL_DELETE_CI = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}"
-URL_DELETE_CI_STATION = f"{URL_CREATE_CI_STATION}/{{stationcode}}"
-URL_DELETE_IBAN = f"{URL_CREATE_IBAN}/{{ibanValue}}"
+URL_DELETE_CI_STATION = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}/stations/{{stationcode}}"
+URL_DELETE_IBAN = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}/ibans/{{ibanValue}}"
+URL_DELETE_ENCODING = f"{BASE_URL}/creditorinstitutions/{{creditorinstitutioncode}}/encodings/{{encodingCode}}"
 
 VERIFY_SSL = False
 REQUEST_TIMEOUT = 60  # secondi
@@ -89,15 +93,15 @@ REPORT_PATH = f"report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
 
 # Codici azione
 ACTIONS = {
-    "A": "Aggiornamento IBAN",
-    "B": "Aggiornamento Stazione",
-    "C": "Aggiornamento IBAN e Stazione",
-    "D": "Nuovo Censimento Ente e IBAN",
-    "E": "Nuovo Censimento IBAN",
-    "F": "Cancellazione Ente",
-    "G": "Cancellazione IBAN",
-    "H": "Cancellazione Stazione",
-    "I": "Nessuna azione",
+    "A": "Nessuna azione",
+    "B": "Aggiornamento IBAN",
+    "C": "Aggiornamento Stazione",
+    "D": "Aggiornamento IBAN e Stazione",
+    "E": "Nuovo Censimento Ente e IBAN",
+    "F": "Nuovo Censimento IBAN",
+    "G": "Cancellazione Ente",
+    "H": "Cancellazione IBAN",
+    "I": "Cancellazione Stazione",
 }
 ACTION_CODES = {description.casefold(): code for code, description in ACTIONS.items()}
 
@@ -184,7 +188,7 @@ def to_int(value):
 
 def parse_action(raw):
     if raw is None:
-        code = ACTION_CODES.get("F")  # default action code if raw is None
+        code = ACTION_CODES.get("A")  # default action code if raw is None
     else:
         code = ACTION_CODES.get(normalize_col(raw).casefold())
     return code
@@ -360,6 +364,8 @@ def action_create_iban(row):
     )
     if response.status_code == 201:
         return "IBAN registrato"
+    if response.status_code == 409:
+        return "IBAN già registrato per l'ente"
     raise StepError(error_detail(response))
 
 
@@ -381,6 +387,8 @@ def action_delete_iban(row):
     )
     if response.status_code == 200:
         return "IBAN cancellato"
+    if response.status_code == 404:
+        return "IBAN non trovato"
     raise StepError(error_detail(response))
 
 
@@ -401,6 +409,8 @@ def action_delete_ci_station(row):
     )
     if response.status_code == 200:
         return f"relazione con {station_code} cancellata"
+    if response.status_code == 404:
+        return f"relazione con {station_code} non trovata"
     raise StepError(error_detail(response))
 
 
@@ -414,27 +424,110 @@ def action_delete_ci(row):
     )
     if response.status_code == 200:
         return "ente cancellato"
+    if response.status_code == 404:
+        return "ente non trovato"
     raise StepError(error_detail(response))
 
+def action_delete_all_ibans(row):
+    cf = get_fiscal_code(row)
+    response = requests.get(
+        URL_GET_IBANS.format(creditorinstitutioncode=quote(cf, safe="")),
+        headers=HEADERS_AUTH,
+        verify=VERIFY_SSL,
+        timeout=REQUEST_TIMEOUT,
+    )
+    if response.status_code != 200:
+        raise StepError(error_detail(response))
+    ibans = response.json().get("ibans_enhanced", [])
+    for iban_entry in ibans:
+        iban = iban_entry.get("iban")
+        if iban:
+            response_delete = requests.delete(
+                URL_DELETE_IBAN.format(
+                    creditorinstitutioncode=quote(cf, safe=""),
+                    ibanValue=quote(iban, safe=""),
+                ),
+                headers=HEADERS_AUTH,
+                verify=VERIFY_SSL,
+                timeout=REQUEST_TIMEOUT,
+            )
+            if response_delete.status_code != 200:
+                raise StepError(error_detail(response_delete))
+    return "Tutti gli IBAN cancellati"
+
+def action_delete_all_encodings(row):
+    cf = get_fiscal_code(row)
+    response = requests.get(
+        URL_GET_ENCODINGS.format(creditorinstitutioncode=quote(cf, safe="")),
+        headers=HEADERS_AUTH,
+        verify=VERIFY_SSL,
+        timeout=REQUEST_TIMEOUT,
+    )
+    if response.status_code != 200:
+        raise StepError(error_detail(response))
+    encodings = response.json().get("encodings", [])
+    for encoding_entry in encodings:
+        encoding_code = encoding_entry.get("encoding_code")
+        if encoding_code:
+            response_delete = requests.delete(
+                URL_DELETE_ENCODING.format(
+                    creditorinstitutioncode=quote(cf, safe=""),
+                    encodingCode=quote(encoding_code, safe=""),
+                ),
+                headers=HEADERS_AUTH,
+                verify=VERIFY_SSL,
+                timeout=REQUEST_TIMEOUT,
+            )
+            if response_delete.status_code != 200:
+                raise StepError(error_detail(response_delete))
+    return "Tutte le codifiche cancellate"
+
+def action_delete_all_ci_stations(row):
+    cf = get_fiscal_code(row)
+    response = requests.get(
+        URL_GET_CI_STATIONS.format(creditorinstitutioncode=quote(cf, safe="")),
+        headers=HEADERS_AUTH,
+        verify=VERIFY_SSL,
+        timeout=REQUEST_TIMEOUT,
+    )
+    if response.status_code != 200:
+        raise StepError(error_detail(response))
+    stations = response.json().get("stations", [])
+    for station_entry in stations:
+        station_code = station_entry.get("station_code")
+        if station_code:
+            response_delete = requests.delete(
+                URL_DELETE_CI_STATION.format(
+                    creditorinstitutioncode=quote(cf, safe=""),
+                    stationcode=quote(station_code, safe=""),
+                ),
+                headers=HEADERS_AUTH,
+                verify=VERIFY_SSL,
+                timeout=REQUEST_TIMEOUT,
+            )
+            if response_delete.status_code != 200:
+                raise StepError(error_detail(response_delete))
+    return "Tutte le stazioni cancellate"
 
 ACTION_STEPS = {
-    "A": (("IBAN", action_create_iban),),
-    "B": (("Stazione", action_create_ci_station),),
-    "C": (("Stazione", action_create_ci_station), ("IBAN", action_create_iban)),
-    "D": (
+    "A": (),
+    "B": (("IBAN", action_create_iban),),
+    "C": (("Stazione", action_create_ci_station),),
+    "D": (("Stazione", action_create_ci_station), ("IBAN", action_create_iban)),
+    "E": (
         ("Ente", action_create_ci),
         ("Stazione", action_create_ci_station),
         ("IBAN", action_create_iban),
     ),
-    "E": (("IBAN", action_create_iban),),
-    "F": (
-        ("IBAN", action_delete_iban),
-        ("Stazione", action_delete_ci_station),
+    "F": (("IBAN", action_create_iban),),
+    "G": (
+        ("IBAN", action_delete_all_ibans),
+        ("Codifica", action_delete_all_encodings),
+        ("Stazione", action_delete_all_ci_stations),
         ("Ente", action_delete_ci),
     ),
-    "G": (("IBAN", action_delete_iban),),
-    "H": (("Stazione", action_delete_ci_station),),
-    "I": (),
+    "H": (("IBAN", action_delete_iban),),
+    "I": (("Stazione", action_delete_ci_station),)
 }
 
 # =============================================================================
@@ -533,7 +626,7 @@ def process_row(row):
     """Esegue le azioni della riga. Ritorna (esito, motivazione, dettaglio)."""
     details = []
     if cell(row, COL_AZIONE) is None:
-        code = "F"
+        code = "A"
     else:
         try:
             code = parse_action(cell(row, COL_AZIONE))
