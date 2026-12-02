@@ -436,6 +436,8 @@ def action_delete_all_ibans(row):
         verify=VERIFY_SSL,
         timeout=REQUEST_TIMEOUT,
     )
+    if response.status_code == 404:
+        return "Nessun IBAN trovato o ente creditore inesistente"
     if response.status_code != 200:
         raise StepError(error_detail(response))
     ibans = response.json().get("ibans_enhanced", [])
@@ -463,6 +465,8 @@ def action_delete_all_encodings(row):
         verify=VERIFY_SSL,
         timeout=REQUEST_TIMEOUT,
     )
+    if response.status_code == 404:
+        return "Nessuna codifica trovata o ente creditore inesistente"
     if response.status_code != 200:
         raise StepError(error_detail(response))
     encodings = response.json().get("encodings", [])
@@ -490,6 +494,8 @@ def action_delete_all_ci_stations(row):
         verify=VERIFY_SSL,
         timeout=REQUEST_TIMEOUT,
     )
+    if response.status_code == 404:
+        return "Nessuna stazione trovata o ente creditore inesistente"
     if response.status_code != 200:
         raise StepError(error_detail(response))
     stations = response.json().get("stations", [])

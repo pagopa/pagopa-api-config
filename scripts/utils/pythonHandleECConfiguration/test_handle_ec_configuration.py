@@ -12,7 +12,7 @@ import handle_ec_configuration as config
 class RetryTest(unittest.TestCase):
     def test_retry_resumes_from_failed_step_across_reports(self):
         row = pd.Series({
-            config.COL_AZIONE: config.ACTIONS["D"],
+            config.COL_AZIONE: config.ACTIONS["E"],
             config.COL_CODICE_FISCALE: "12345678901",
             config.COL_RAGIONE_SOCIALE: "Ente Test",
             config.COL_STAZIONE: "STAZIONE_TEST",
@@ -53,9 +53,9 @@ class RetryTest(unittest.TestCase):
 
     def test_retry_with_changed_action_does_not_make_api_calls(self):
         row = pd.Series({
-            config.COL_AZIONE: config.ACTIONS["C"],
+            config.COL_AZIONE: config.ACTIONS["D"],
             config.COL_ESITO: "KO",
-            config.COL_MOTIVAZIONE: "[B - Aggiornamento Stazione / Stazione] errore",
+            config.COL_MOTIVAZIONE: "[C - Aggiornamento Stazione / Stazione] errore",
             config.COL_DETTAGLIO: "Stazione: KO",
         })
         with patch.object(config.requests, "post") as post:
@@ -66,6 +66,20 @@ class RetryTest(unittest.TestCase):
 
 
 class CreateIbanTest(unittest.TestCase):
+    def test_existing_iban_is_successful_without_retry(self):
+        row = pd.Series({
+            config.COL_AZIONE: config.ACTIONS["F"],
+            config.COL_CODICE_FISCALE: "12345678901",
+            config.COL_IBAN: "IT60X0542811101000000123456",
+        })
+        with patch.object(config.time, "sleep"), \
+                patch.object(config.requests, "post", return_value=Mock(status_code=409)) as post:
+            self.assertEqual(
+                config.process_row(row),
+                ("OK", "", "IBAN: OK (IBAN già registrato per l'ente)"),
+            )
+            post.assert_called_once()
+
     def test_default_due_date_is_2099_and_explicit_date_takes_precedence(self):
         for value, expected in ((None, "2099-12-31"), ("2035-06-30", "2035-06-30")):
             with self.subTest(due_date=value), patch.object(config, "date", wraps=date) as today, \
@@ -223,7 +237,7 @@ class DeleteTest(unittest.TestCase):
             config.action_delete_ci_station,
             config.action_delete_ci,
         ):
-            for status in (400, 404, 500):
+            for status in (400, 409, 500):
                 with self.subTest(handler=handler.__name__, status=status), \
                         patch.object(config.requests, "delete") as delete:
                     delete.return_value.status_code = status
@@ -233,15 +247,27 @@ class DeleteTest(unittest.TestCase):
                     ):
                         handler(self.row)
 
+    def test_missing_resources_are_successful_without_retry(self):
+        for handler, expected in (
+            (config.action_delete_iban, "IBAN non trovato"),
+            (config.action_delete_ci_station, "relazione con STAZIONE/TEST non trovata"),
+            (config.action_delete_ci, "ente non trovato"),
+        ):
+            with self.subTest(handler=handler.__name__), \
+                    patch.object(config.requests, "delete", return_value=Mock(status_code=404)) as delete:
+                self.assertEqual(handler(self.row), expected)
+                delete.assert_called_once()
+
     def test_individual_delete_actions_and_no_action(self):
         cases = (
-            ("G", "/creditorinstitutions/01234567890/ibans/IT60X0542811101000000123456"),
-            ("H", "/creditorinstitutions/01234567890/stations/STAZIONE%2FTEST"),
-            ("I", None),
+            ("H", "/creditorinstitutions/01234567890/ibans/IT60X0542811101000000123456"),
+            ("I", "/creditorinstitutions/01234567890/stations/STAZIONE%2FTEST"),
+            ("A", None),
         )
         for code, path in cases:
             with self.subTest(action=code), patch.object(config.time, "sleep"), \
                     patch.object(config.requests, "post") as post, \
+                    patch.object(config.requests, "get") as get, \
                     patch.object(config.requests, "delete", return_value=Mock(status_code=200)) as delete:
                 row = self.row.copy()
                 row[config.COL_AZIONE] = config.ACTIONS[code]
@@ -253,14 +279,33 @@ class DeleteTest(unittest.TestCase):
                     delete.assert_called_once()
                     self.assertEqual(delete.call_args.args[0], config.BASE_URL + path)
                 post.assert_not_called()
+                get.assert_not_called()
 
     def test_delete_ci_stops_on_error_and_resumes_across_reports(self):
-        row = self.row.copy()
-        row[config.COL_AZIONE] = config.ACTIONS["F"]
-        urls = [
-            config.BASE_URL + "/creditorinstitutions/01234567890/ibans/IT60X0542811101000000123456",
-            config.BASE_URL + "/creditorinstitutions/01234567890/stations/STAZIONE%2FTEST",
-            config.BASE_URL + "/creditorinstitutions/01234567890",
+        row = pd.Series({
+            config.COL_CODICE_FISCALE: "1234567890",
+            config.COL_AZIONE: config.ACTIONS["G"],
+        })
+        base = config.BASE_URL + "/creditorinstitutions/01234567890"
+        events = [
+            ("get", base + "/ibans/list?page=0"),
+            ("delete", base + "/ibans/IT60X0542811101000000123456"),
+            ("get", base + "/encodings"),
+            ("delete", base + "/encodings/MOCK%2FENC"),
+            ("get", base + "/stations"),
+            ("delete", base + "/stations/STAZIONE%2FTEST"),
+            ("delete", base),
+        ]
+        lists = [
+            Mock(status_code=200, json=Mock(return_value={
+                "ibans_enhanced": [{"iban": "IT60X0542811101000000123456"}],
+            })),
+            Mock(status_code=200, json=Mock(return_value={
+                "encodings": [{"encoding_code": "MOCK/ENC"}],
+            })),
+            Mock(status_code=200, json=Mock(return_value={
+                "stations": [{"station_code": "STAZIONE/TEST"}],
+            })),
         ]
         success = Mock(status_code=200)
         failure = Mock(status_code=400)
@@ -268,25 +313,35 @@ class DeleteTest(unittest.TestCase):
 
         with TemporaryDirectory() as temp, patch.object(config.time, "sleep"), \
                 patch.object(config.requests, "post") as post, \
+                patch.object(config.requests, "get") as get, \
                 patch.object(config.requests, "delete") as delete:
+            http = Mock()
+            http.attach_mock(get, "get")
+            http.attach_mock(delete, "delete")
             report = Path(temp) / "report.xlsx"
-            for responses, expected_urls, expected_status, expected_detail in (
-                ([success, failure], urls[:2], "KO",
-                 "IBAN: OK (IBAN cancellato) | Stazione: KO | non eseguite: Ente"),
-                ([success, failure], urls[1:], "KO",
-                 "IBAN: OK (IBAN cancellato) | Stazione: OK (relazione con STAZIONE/TEST cancellata)"
-                 " | Ente: KO"),
-                ([success], urls[2:], "OK",
-                 "IBAN: OK (IBAN cancellato) | Stazione: OK (relazione con STAZIONE/TEST cancellata)"
-                 " | Ente: OK (ente cancellato)"),
+            for get_responses, responses, expected_events, expected_status, expected_detail in (
+                (lists[:2], [success, failure], events[:4], "KO",
+                 "IBAN: OK (Tutti gli IBAN cancellati) | Codifica: KO | non eseguite: Stazione, Ente"),
+                (lists[1:], [success, failure], events[2:6], "KO",
+                 "IBAN: OK (Tutti gli IBAN cancellati) | Codifica: OK (Tutte le codifiche cancellate)"
+                 " | Stazione: KO | non eseguite: Ente"),
+                (lists[2:], [success, failure], events[4:], "KO",
+                 "IBAN: OK (Tutti gli IBAN cancellati) | Codifica: OK (Tutte le codifiche cancellate)"
+                 " | Stazione: OK (Tutte le stazioni cancellate) | Ente: KO"),
+                ([], [success], events[6:], "OK",
+                 "IBAN: OK (Tutti gli IBAN cancellati) | Codifica: OK (Tutte le codifiche cancellate)"
+                 " | Stazione: OK (Tutte le stazioni cancellate) | Ente: OK (ente cancellato)"),
             ):
-                with self.subTest(expected_status=expected_status, expected_urls=expected_urls):
-                    delete.reset_mock()
+                with self.subTest(expected_status=expected_status, expected_events=expected_events):
+                    http.reset_mock()
+                    get.side_effect = get_responses
                     delete.side_effect = responses
                     status, reason, detail = config.process_row(row)
                     self.assertEqual(status, expected_status)
                     self.assertEqual(detail, expected_detail)
-                    self.assertEqual([call.args[0] for call in delete.call_args_list], expected_urls)
+                    self.assertEqual(
+                        [(call[0], call.args[0]) for call in http.mock_calls], expected_events
+                    )
                     if status == "KO":
                         self.assertIn("HTTP 400 - Errore simulato", reason)
                     else:
@@ -299,14 +354,154 @@ class DeleteTest(unittest.TestCase):
             post.assert_not_called()
 
 
+class DeleteAllTest(unittest.TestCase):
+    def setUp(self):
+        self.row = pd.Series({config.COL_CODICE_FISCALE: "1234567890"})
+        self.base = config.BASE_URL + "/creditorinstitutions/01234567890"
+        self.cases = (
+            (config.action_delete_all_ibans, "/ibans/list?page=0", "ibans_enhanced", "iban",
+             "/ibans/", "Tutti gli IBAN cancellati"),
+            (config.action_delete_all_encodings, "/encodings", "encodings", "encoding_code",
+             "/encodings/", "Tutte le codifiche cancellate"),
+            (config.action_delete_all_ci_stations, "/stations", "stations", "station_code",
+             "/stations/", "Tutte le stazioni cancellate"),
+        )
+
+    def test_lists_are_fetched_and_every_resource_is_deleted_with_encoded_identifier(self):
+        for handler, list_path, key, field, delete_path, expected in self.cases:
+            with self.subTest(handler=handler.__name__), patch.object(config.requests, "get") as get, \
+                    patch.object(config.requests, "delete", return_value=Mock(status_code=200)) as delete:
+                get.return_value.status_code = 200
+                get.return_value.json.return_value = {key: [{field: "MOCK/01"}, {field: "MOCK 02"}]}
+                self.assertEqual(handler(self.row), expected)
+                get.assert_called_once_with(
+                    self.base + list_path, headers=config.HEADERS_AUTH,
+                    verify=config.VERIFY_SSL, timeout=config.REQUEST_TIMEOUT,
+                )
+                self.assertEqual(
+                    [call.args[0] for call in delete.call_args_list],
+                    [self.base + delete_path + "MOCK%2F01", self.base + delete_path + "MOCK%2002"],
+                )
+                for call in delete.call_args_list:
+                    self.assertEqual(call.kwargs, {
+                        "headers": config.HEADERS_AUTH,
+                        "verify": config.VERIFY_SSL,
+                        "timeout": config.REQUEST_TIMEOUT,
+                    })
+
+    def test_empty_lists_do_not_issue_deletes(self):
+        for handler, _, key, _, _, expected in self.cases:
+            with self.subTest(handler=handler.__name__), patch.object(config.requests, "get") as get, \
+                    patch.object(config.requests, "delete") as delete:
+                get.return_value.status_code = 200
+                get.return_value.json.return_value = {key: []}
+                self.assertEqual(handler(self.row), expected)
+                delete.assert_not_called()
+
+    def test_get_errors_stop_before_deleting(self):
+        for handler, _, _, _, _, _ in self.cases:
+            with self.subTest(handler=handler.__name__), patch.object(config.requests, "get") as get, \
+                    patch.object(config.requests, "delete") as delete:
+                get.return_value.status_code = 401
+                get.return_value.json.return_value = {"detail": "Unauthorized"}
+                with self.assertRaisesRegex(config.StepError, "HTTP 401 - Unauthorized"):
+                    handler(self.row)
+                get.assert_called_once()
+                delete.assert_not_called()
+
+    def test_delete_errors_stop_before_the_next_resource_including_404(self):
+        for handler, _, key, field, _, _ in self.cases:
+            for status in (404, 500):
+                with self.subTest(handler=handler.__name__, status=status), \
+                        patch.object(config.requests, "get") as get, \
+                        patch.object(config.requests, "delete") as delete:
+                    get.return_value.status_code = 200
+                    get.return_value.json.return_value = {key: [{field: "MOCK01"}, {field: "MOCK02"}]}
+                    delete.return_value.status_code = status
+                    delete.return_value.json.return_value = {"detail": "Errore simulato"}
+                    with self.assertRaisesRegex(config.StepError, f"HTTP {status} - Errore simulato"):
+                        handler(self.row)
+                    delete.assert_called_once()
+                    self.assertTrue(delete.call_args.args[0].endswith("/MOCK01"))
+
+    def test_missing_fiscal_code_does_not_issue_requests(self):
+        for handler, _, _, _, _, _ in self.cases:
+            with self.subTest(handler=handler.__name__), patch.object(config.requests, "get") as get, \
+                    patch.object(config.requests, "delete") as delete:
+                with self.assertRaisesRegex(config.StepError, "Codice Fiscale mancante"):
+                    handler(pd.Series({config.COL_CODICE_FISCALE: None}))
+                get.assert_not_called()
+                delete.assert_not_called()
+
+
+class ActionDispatchTest(unittest.TestCase):
+    def test_action_descriptions_dispatch_to_the_updated_sequence(self):
+        base = config.BASE_URL + "/creditorinstitutions/12345678901"
+        cases = (
+            ("A", "Nessuna azione", []),
+            ("B", "Aggiornamento IBAN", [("post", base + "/ibans")]),
+            ("C", "Aggiornamento Stazione", [("post", base + "/stations")]),
+            ("D", "Aggiornamento IBAN e Stazione",
+             [("post", base + "/stations"), ("post", base + "/ibans")]),
+            ("E", "Nuovo Censimento Ente e IBAN",
+             [("post", config.BASE_URL + "/creditorinstitutions"),
+              ("post", base + "/stations"), ("post", base + "/ibans")]),
+            ("F", "Nuovo Censimento IBAN", [("post", base + "/ibans")]),
+            ("G", "Cancellazione Ente",
+             [("get", base + "/ibans/list?page=0"), ("get", base + "/encodings"),
+              ("get", base + "/stations"), ("delete", base)]),
+            ("H", "Cancellazione IBAN", [("delete", base + "/ibans/IT60X0542811101000000123456")]),
+            ("I", "Cancellazione Stazione", [("delete", base + "/stations/STAZIONE_TEST")]),
+        )
+        for code, description, expected_calls in cases:
+            with self.subTest(action=code), patch.object(config.time, "sleep"), \
+                    patch.object(config.requests, "post", return_value=Mock(status_code=201)) as post, \
+                    patch.object(config.requests, "delete", return_value=Mock(status_code=200)) as delete, \
+                    patch.object(config.requests, "get") as get:
+                get.return_value.status_code = 200
+                get.return_value.json.return_value = {
+                    "ibans_enhanced": [], "encodings": [], "stations": [],
+                }
+                http = Mock()
+                for name, method in (("get", get), ("post", post), ("delete", delete)):
+                    http.attach_mock(method, name)
+                row = pd.Series({
+                    config.COL_AZIONE: description,
+                    config.COL_CODICE_FISCALE: "12345678901",
+                    config.COL_RAGIONE_SOCIALE: "Ente Test",
+                    config.COL_IBAN: "IT60X0542811101000000123456",
+                    config.COL_STAZIONE: "STAZIONE_TEST",
+                })
+                self.assertEqual(config.parse_action(description), code)
+                self.assertEqual(config.process_row(row)[:2], ("OK", ""))
+                self.assertEqual(
+                    [(call[0], call.args[0]) for call in http.mock_calls
+                     if call[0] in ("get", "post", "delete")],
+                    expected_calls,
+                )
+
+    def test_blank_action_defaults_to_no_action_without_requests_or_required_fields(self):
+        for action in (None, "", "   "):
+            with self.subTest(action=action), patch.object(config.requests, "get") as get, \
+                    patch.object(config.requests, "post") as post, \
+                    patch.object(config.requests, "delete") as delete:
+                self.assertEqual(
+                    config.process_row(pd.Series({config.COL_AZIONE: action})),
+                    ("OK", "", "A: Nessuna azione"),
+                )
+                get.assert_not_called()
+                post.assert_not_called()
+                delete.assert_not_called()
+
+
 class DuplicateTest(unittest.TestCase):
     def test_duplicates_are_reported_and_do_not_call_the_api(self):
         rows = pd.DataFrame([
-            {config.COL_CODICE_FISCALE: "1234567890", config.COL_AZIONE: config.ACTIONS["B"]},
-            {config.COL_CODICE_FISCALE: "01234567890", config.COL_AZIONE: config.ACTIONS["B"]},
-            {config.COL_CODICE_FISCALE: "12345678901", config.COL_AZIONE: config.ACTIONS["B"]},
-            {config.COL_CODICE_FISCALE: "", config.COL_AZIONE: config.ACTIONS["B"]},
-            {config.COL_CODICE_FISCALE: "", config.COL_AZIONE: config.ACTIONS["B"]},
+            {config.COL_CODICE_FISCALE: "1234567890", config.COL_AZIONE: config.ACTIONS["C"]},
+            {config.COL_CODICE_FISCALE: "01234567890", config.COL_AZIONE: config.ACTIONS["C"]},
+            {config.COL_CODICE_FISCALE: "12345678901", config.COL_AZIONE: config.ACTIONS["C"]},
+            {config.COL_CODICE_FISCALE: "", config.COL_AZIONE: config.ACTIONS["C"]},
+            {config.COL_CODICE_FISCALE: "", config.COL_AZIONE: config.ACTIONS["C"]},
         ])
         with TemporaryDirectory() as temp, patch.object(config, "load_excel", return_value=rows), \
                 patch.object(config, "REPORT_PATH", Path(temp) / "report.xlsx"), \
@@ -322,9 +517,9 @@ class DuplicateTest(unittest.TestCase):
 
     def test_duplicate_of_previous_ok_does_not_run_on_retry(self):
         rows = pd.DataFrame([
-            {config.COL_CODICE_FISCALE: "12345678901", config.COL_AZIONE: config.ACTIONS["B"],
+            {config.COL_CODICE_FISCALE: "12345678901", config.COL_AZIONE: config.ACTIONS["C"],
              config.COL_ESITO: "OK", config.COL_DETTAGLIO: "Stazione: OK (creata)"},
-            {config.COL_CODICE_FISCALE: "12345678901", config.COL_AZIONE: config.ACTIONS["B"],
+            {config.COL_CODICE_FISCALE: "12345678901", config.COL_AZIONE: config.ACTIONS["C"],
              config.COL_ESITO: "KO"},
         ])
         with TemporaryDirectory() as temp, patch.object(config, "load_excel", return_value=rows), \
@@ -337,12 +532,12 @@ class DuplicateTest(unittest.TestCase):
             self.assertEqual(report.loc[1, config.COL_MOTIVAZIONE], "Ente Duplicato nel file")
 
     def test_duplicate_preserves_retry_checkpoint(self):
-        reason = "[D - Nuovo Censimento Ente e IBAN / Stazione] errore"
+        reason = "[E - Nuovo Censimento Ente e IBAN / Stazione] errore"
         detail = "Ente: OK (creato) | Stazione: KO | non eseguite: IBAN"
         rows = pd.DataFrame([
-            {config.COL_CODICE_FISCALE: "12345678901", config.COL_AZIONE: config.ACTIONS["D"],
+            {config.COL_CODICE_FISCALE: "12345678901", config.COL_AZIONE: config.ACTIONS["E"],
              config.COL_ESITO: "OK"},
-            {config.COL_CODICE_FISCALE: "12345678901", config.COL_AZIONE: config.ACTIONS["D"],
+            {config.COL_CODICE_FISCALE: "12345678901", config.COL_AZIONE: config.ACTIONS["E"],
              config.COL_ESITO: "KO", config.COL_MOTIVAZIONE: reason, config.COL_DETTAGLIO: detail,
              config.COL_STAZIONE: "STAZIONE_TEST", config.COL_IBAN: "IT60X0542811101000000123456"},
         ])

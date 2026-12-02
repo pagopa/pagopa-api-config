@@ -66,3 +66,21 @@ python handle_ec_configuration.py ./report_20261119_111303.xlsx
 Le righe già `OK` vengono conservate senza chiamate API. Le righe `KO` ripartono dallo step fallito, saltando quelli già riusciti. Ad esempio, se fallisce la relazione con la stazione dopo il censimento dell'ente, il retry riprova la relazione e poi registra l'IBAN.
 
 Non modificare `Motivazione Errore` o `Dettaglio Azioni`: servono per individuare lo step fallito. Se il report non contiene alcun dettaglio (ad esempio per un'azione non valida), la riga riparte dall'inizio. Se cambi l'azione o i dati di uno step già riuscito, svuota `Esito` per rieseguire la riga dall'inizio.
+
+## Integration tests
+
+### !!!! Lanciare i test solo in DEV, UAT viene utilizzato dagli Enti !!!!
+Per testare in ambiente lo script eseguire i seguenti step:
+
+- 1: Setup enti di test
+```bash
+python handle_ec_configuration.py integrationTestExcel/excel_live_test_dev_setup.xlsx
+```
+- 2: Lancio test principale (verificare poi dal report la congurenza tra esito aspettato ed esito reale)
+```bash
+python handle_ec_configuration.py integrationTestExcel/excel_live_test_dev.xlsx
+```
+- 3: Cleanup degli enti di test:
+```bash
+python handle_ec_configuration.py integrationTestExcel/excel_live_test_dev_cleanup.xlsx
+```
