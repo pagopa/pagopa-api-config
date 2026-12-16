@@ -11,3 +11,6 @@ Runs the BIN table endpoints locally without touching Azure: the table lives in 
    `API_CONFIG_CACHE_SUBSCRIPTION_KEY=local`.
 
 The samples cover: a valid file, an overlap with the table, a duplicated BIN in the file, a numeric ABI.
+
+The writes (add, migrate, restore, manual changes) work on Azurite too: the backups end up in the
+`bin-table-backups` container, so the seed script must have run before the first apply.
