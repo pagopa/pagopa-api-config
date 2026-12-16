@@ -2,13 +2,14 @@
 
 Local development only: the connection string is Azurite's public well-known development account.
 
-    python3 -m venv /tmp/bintable-venv && /tmp/bintable-venv/bin/pip install azure-data-tables openpyxl
+    python3 -m venv /tmp/bintable-venv && /tmp/bintable-venv/bin/pip install azure-data-tables azure-storage-blob openpyxl
     /tmp/bintable-venv/bin/python utilities/bintable-local/seed_azurite.py --out /tmp/bintable-samples
 """
 import argparse
 import pathlib
 
 from azure.data.tables import TableServiceClient
+from azure.storage.blob import BlobServiceClient
 from openpyxl import Workbook
 
 # Public Azurite development account (not a secret).
@@ -16,7 +17,9 @@ AZURITE = (
     "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;"
     "AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;"
     "TableEndpoint=http://127.0.0.1:10002/devstoreaccount1;"
+    "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;"
 )
+BACKUP_CONTAINER = "bin-table-backups"  # in the real environments Terraform creates it
 TABLE = "pagopadweuafmsaissuerrangetable"  # DEV table, as served by BIN_TABLE_ENVIRONMENT=DEV
 
 
@@ -39,6 +42,12 @@ def seed():
     for entity in rows:
         client.upsert_entity(entity)
     print(f"seeded {len(rows)} rows into {TABLE}")
+
+    # The application never creates the backup container (Terraform does it): do it here for Azurite.
+    blobs = BlobServiceClient.from_connection_string(AZURITE)
+    if BACKUP_CONTAINER not in [c.name for c in blobs.list_containers()]:
+        blobs.create_container(BACKUP_CONTAINER)
+    print(f"backup container {BACKUP_CONTAINER} is ready")
 
 
 def sample(path, rows):

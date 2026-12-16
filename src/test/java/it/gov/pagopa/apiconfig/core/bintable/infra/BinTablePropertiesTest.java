@@ -44,4 +44,16 @@ class BinTablePropertiesTest {
   void toStringNeverContainsTheConnectionString() {
     assertFalse(new BinTableProperties("dev", CONNECTION_STRING).toString().contains("NOT-A-REAL-KEY"));
   }
+
+  @Test
+  void backupContainerDefaultsToBinTableBackups() {
+    assertEquals("bin-table-backups", new BinTableProperties("uat", CONNECTION_STRING).backupContainer());
+  }
+
+  @Test
+  void backupContainerCanBeConfiguredAndBlankMeansDefault() {
+    assertEquals("other", new BinTableProperties("uat", CONNECTION_STRING, "other").backupContainer());
+    assertEquals("bin-table-backups", new BinTableProperties("uat", CONNECTION_STRING, " ").backupContainer());
+    assertEquals("bin-table-backups", new BinTableProperties("uat", CONNECTION_STRING, null).backupContainer());
+  }
 }

@@ -23,9 +23,13 @@ public final class SnapshotFingerprint {
 
   /** Lowercase hex sha256 of {@link #serializeRows}. */
   public static String fingerprint(List<Map<String, String>> rows) {
+    return sha256(serializeRows(rows));
+  }
+
+  /** Lowercase hex sha256 of the bytes (also used to check a downloaded backup). */
+  public static String sha256(byte[] bytes) {
     try {
-      byte[] digest = MessageDigest.getInstance("SHA-256").digest(serializeRows(rows));
-      return HexFormat.of().formatHex(digest);
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException("SHA-256 is always available on the JVM", e);
     }

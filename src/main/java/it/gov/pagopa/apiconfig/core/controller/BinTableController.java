@@ -10,9 +10,12 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import it.gov.pagopa.apiconfig.core.model.ProblemJson;
 import it.gov.pagopa.apiconfig.core.model.bintable.AddAnalysis;
+import it.gov.pagopa.apiconfig.core.model.bintable.ApplyResult;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableInfo;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableRows;
 import it.gov.pagopa.apiconfig.core.service.BinTableService;
+import it.gov.pagopa.apiconfig.core.service.BinTableWriteService;
+import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Positive;
 import javax.validation.constraints.PositiveOrZero;
@@ -38,6 +41,8 @@ import org.springframework.web.multipart.MultipartFile;
 public class BinTableController {
 
   @Autowired private BinTableService binTableService;
+
+  @Autowired private BinTableWriteService binTableWriteService;
 
   @Operation(
       summary = "Get the environment, table and storage account served by this instance",
@@ -199,5 +204,87 @@ public class BinTableController {
           @RequestParam(required = false, defaultValue = "false")
           boolean update) {
     return ResponseEntity.ok(binTableService.analyzeAdd(file, update));
+  }
+
+  @Operation(
+      summary =
+          "Apply a PSP Excel: stores a backup of the table (with the name of the file), then adds the"
+              + " rows. Fails with 409 if the table changed after the analysis",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Outcome; completed=false when a write stopped halfway (the backup is the way back)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ApplyResult.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "409",
+            description = "The table changed after the analysis: analyze again",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "422",
+            description = "The file has blocking errors: nothing was written",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable or backup failed (nothing written)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @PostMapping(
+      value = "/add/apply",
+      consumes = {MediaType.MULTIPART_FORM_DATA_VALUE},
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<ApplyResult> applyAdd(
+      @NotNull
+          @Parameter(
+              description = "PSP Excel (.xlsx) with the BINs to add",
+              required = true,
+              content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE))
+          @RequestParam("file")
+          MultipartFile file,
+      @Parameter(description = "Replace every row of the ABIs present in the file. Default = false")
+          @RequestParam(required = false, defaultValue = "false")
+          boolean update,
+      @Parameter(description = "Fingerprint returned by the analysis of the same file", required = true)
+          @RequestParam("fingerprint")
+          @NotBlank
+          String fingerprint,
+      @Parameter(description = "Free text stored with the backup (max 200 characters)")
+          @RequestParam(required = false)
+          String label) {
+    return ResponseEntity.ok(binTableWriteService.applyAdd(file, update, fingerprint, label));
   }
 }
