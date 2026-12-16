@@ -166,23 +166,55 @@ bash api-test/setup_env_api_test.sh l load
 
 ## BIN table 🏦
 
-Read-only section to browse the BIN table used by afm-calculator (Azure Table Storage, one table per
-environment) and to preview what a PSP Excel file would do (the dry-run of the `binmgr add` CLI of
-`pagopa-afm-calculator/scripts`). Nothing is written to Azure.
+Section to browse and manage the BIN table used by afm-calculator (Azure Table Storage, one table per
+environment). It is the Java port of the `binmgr` CLI of `pagopa-afm-calculator/scripts`: every operation
+has an **analyze** step (dry-run, nothing is written) and an **apply** step.
 
 | Endpoint | Purpose |
 |---|---|
 | `GET /bin-table/info` | Environment, table and storage account served by this instance |
 | `GET /bin-table/rows` | Rows of the table, filtered by `bin` (prefix), `abi` (prefix), `circuit` (any part, ignoring case), paginated |
 | `POST /bin-table/add/analyze` | Multipart `.xlsx` (+ `update` flag): plan with errors/warnings per code (`ADD-E..`/`ADD-W..`) and overlapping ranges |
+| `POST /bin-table/add/apply` | Same file + `fingerprint` (+ `label`): backup, then delete (update mode) and insert |
+| `POST /bin-table/migrate/analyze` | Multipart CSV `BIN;ABI_FROM;ABI_TO`: plan with `MIG-E..`/`MIG-W..` codes |
+| `POST /bin-table/migrate/apply` | Same file + `fingerprint` (+ `label`): backup, then change only the `ABI` of the rows |
+| `POST /bin-table/changes/analyze` | JSON `operations` (insert / update / delete of single rows): plan with `ROW-` and `ADD-` codes |
+| `POST /bin-table/changes/apply` | Same operations + `fingerprint` (+ `label`): backup, then write |
+| `POST /bin-table/backups` | Takes a manual backup (optional JSON `{label}`) |
+| `GET /bin-table/backups` | Lists the backups (`from`, `to`: ISO-8601; a date alone means the whole day, no zone means UTC) |
+| `POST /bin-table/restore/analyze` | JSON `{backup_name}`: integrity check of the backup (`RST-E..`) and diff with the table |
+| `POST /bin-table/restore/apply` | JSON `{backup_name, fingerprint, label}`: pre-restore backup, then the table is brought back to the backup |
 
-The domain rules are a Java port of `binmgr` (see `core/bintable/domain`) and are covered by plain JUnit tests
-in `src/test/java/.../core/bintable` (`AddPlannerTest`, `AddValidatorTest`, `RangeMathTest`, ...).
+### How a write works
+1. The analysis returns a `fingerprint` (sha256 of the table as it was analysed).
+2. The apply re-reads the table: if it changed meanwhile the answer is `409` (analyze again). If the plan has a
+   blocking error the answer is `422` and nothing is written. An empty plan writes nothing and takes no backup.
+3. **A backup is stored before the first write**; if it fails nothing is written (`500`).
+4. The rows are written and the table is read again to verify the result.
+5. Azure Table Storage has no transaction across BINs, so a write can stop halfway: the apply then answers `200`
+   with `completed=false` and the list of `failures`; the backup is the way back (restore).
+
+### Backups
+Blob `<table>/<yyyyMMdd'T'HHmmss'Z'>_<operation>.csv` in the container `BIN_TABLE_BACKUP_CONTAINER`, same format as the
+CLI. Operations: `add`, `add-update`, `migrate`, `manual`, `pre-restore`, `row-edit`. Metadata: `operation`,
+`row_count`, `sha256`, `created_by`, `tool_version`, `source_table`, `created_utc`, `label` and, for `add`,
+`add-update` and `migrate`, `source_file` (name of the uploaded Excel/CSV). The container must already exist: the
+code never creates it. A backup of an operation holds the table **before** that operation.
+
+### Manual row changes (`ROW-` codes)
+Operations are simulated in order and are all-or-nothing. An insert follows the rules of `add`; an update is judged only on the
+columns it changes (legacy rows are not blocked by what the update does not touch). Keys cannot change.
+Blocking: `ROW-E01` malformed set, `E02` row not found, `E03` key change, `E04` invalid range, `E05` row touched twice.
+Warnings: `ROW-W01` imprecise range, `W02` overlap with other ABIs, `W03` BIN left uncovered.
+
+The domain rules are covered by plain JUnit tests in `src/test/java/.../core/bintable` (`AddPlannerTest`,
+`MigratePlannerTest`, `RestorePlannerTest`, `ChangeSetPlannerTest`, ...).
 
 | Configuration | Description |
 |---|---|
 | `BIN_TABLE_ENVIRONMENT` | `DEV`, `UAT` or `PROD`; defaults to `ENV` (set by helm). It also fixes the table name |
 | `BIN_TABLE_STORAGE_CONNECTION_STRING` | Secret: connection string of the storage account of the BIN table of this environment. When empty the endpoints answer `503` |
+| `BIN_TABLE_BACKUP_CONTAINER` | Blob container of the backups, default `bin-table-backups`. It must exist in the same storage account |
 
 ## Contributors 👥
 Made with ❤️ by PagoPa S.p.A.
