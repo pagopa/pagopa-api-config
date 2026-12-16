@@ -1,0 +1,203 @@
+package it.gov.pagopa.apiconfig.core.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import it.gov.pagopa.apiconfig.core.model.ProblemJson;
+import it.gov.pagopa.apiconfig.core.model.bintable.AddAnalysis;
+import it.gov.pagopa.apiconfig.core.model.bintable.BinTableInfo;
+import it.gov.pagopa.apiconfig.core.model.bintable.BinTableRows;
+import it.gov.pagopa.apiconfig.core.service.BinTableService;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Positive;
+import javax.validation.constraints.PositiveOrZero;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * BIN table of afm-calculator (read-only): browse it and preview what a PSP Excel would do. The
+ * environment is fixed by the deployment, never chosen by the caller.
+ */
+@RestController()
+@RequestMapping(path = "/bin-table")
+@Tag(name = "BIN Table", description = "BIN ranges used by afm-calculator")
+@Validated
+public class BinTableController {
+
+  @Autowired private BinTableService binTableService;
+
+  @Operation(
+      summary = "Get the environment, table and storage account served by this instance",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "OK",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = BinTableInfo.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @GetMapping(value = "/info", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<BinTableInfo> getInfo() {
+    return ResponseEntity.ok(binTableService.info());
+  }
+
+  @Operation(
+      summary = "Get the rows of the BIN table",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "OK",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = BinTableRows.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @GetMapping(value = "/rows", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<BinTableRows> getRows(
+      @Parameter(description = "Number of elements on one page. Default = 50")
+          @RequestParam(required = false, defaultValue = "50")
+          @Positive
+          Integer limit,
+      @Parameter(description = "Page number. Page value starts from 0", required = true)
+          @RequestParam
+          @PositiveOrZero
+          Integer page,
+      @Parameter(description = "Filter by BIN prefix (PartitionKey)")
+          @RequestParam(required = false, name = "bin")
+          String bin,
+      @Parameter(description = "Filter by ABI prefix") @RequestParam(required = false, name = "abi")
+          String abi,
+      @Parameter(description = "Filter by circuit, any part of the name (ignoring case)")
+          @RequestParam(required = false, name = "circuit")
+          String circuit) {
+    return ResponseEntity.ok(binTableService.rows(bin, abi, circuit, page, limit));
+  }
+
+  @Operation(
+      summary =
+          "Analyze a PSP Excel file: shows what add would do (dry-run). Nothing is written and the"
+              + " file is not stored",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Analysis; accepted=false when the file has blocking errors",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = AddAnalysis.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @PostMapping(
+      value = "/add/analyze",
+      consumes = {MediaType.MULTIPART_FORM_DATA_VALUE},
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<AddAnalysis> analyzeAdd(
+      @NotNull
+          @Parameter(
+              description = "PSP Excel (.xlsx) with the BINs to add",
+              required = true,
+              content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE))
+          @RequestParam("file")
+          MultipartFile file,
+      @Parameter(description = "Replace every row of the ABIs present in the file. Default = false")
+          @RequestParam(required = false, defaultValue = "false")
+          boolean update) {
+    return ResponseEntity.ok(binTableService.analyzeAdd(file, update));
+  }
+}

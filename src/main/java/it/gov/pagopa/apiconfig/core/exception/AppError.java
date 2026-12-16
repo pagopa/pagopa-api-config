@@ -281,6 +281,11 @@ public enum AppError {
   MAINTENANCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Maintenance not found", "The maintenance with the provided id %s was not found"),
 
 
+  BIN_TABLE_NOT_CONFIGURED(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      "BIN table not configured",
+      "The BIN table is not configured for this environment"),
+
   UNKNOWN(null, null, null);
 
   public final HttpStatus httpStatus;

@@ -41,6 +41,10 @@
       "description": "Everything about Iban"
     },
     {
+      "name": "BIN Table",
+      "description": "BIN ranges used by afm-calculator"
+    },
+    {
       "name": "Batch Operation",
       "description": "Everything about Batch Operation"
     },
@@ -333,6 +337,473 @@
           },
           "500": {
             "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemJson"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "X-Request-Id",
+          "in": "header",
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/bin-table/add/analyze": {
+      "post": {
+        "tags": [
+          "BIN Table"
+        ],
+        "summary": "Analyze a PSP Excel file: shows what add would do (dry-run). Nothing is written and the file is not stored",
+        "operationId": "analyzeAdd",
+        "parameters": [
+          {
+            "name": "update",
+            "in": "query",
+            "description": "Replace every row of the ABIs present in the file. Default = false",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "description": "PSP Excel (.xlsx) with the BINs to add",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Analysis; accepted=false when the file has blocking errors",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddAnalysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemJson"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemJson"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "X-Request-Id",
+          "in": "header",
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/bin-table/info": {
+      "get": {
+        "tags": [
+          "BIN Table"
+        ],
+        "summary": "Get the environment, table and storage account served by this instance",
+        "operationId": "getInfo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinTableInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemJson"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemJson"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "X-Request-Id",
+          "in": "header",
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/bin-table/rows": {
+      "get": {
+        "tags": [
+          "BIN Table"
+        ],
+        "summary": "Get the rows of the BIN table",
+        "operationId": "getRows",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Number of elements on one page. Default = 50",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number. Page value starts from 0",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "bin",
+            "in": "query",
+            "description": "Filter by BIN prefix (PartitionKey)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "abi",
+            "in": "query",
+            "description": "Filter by ABI prefix",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "circuit",
+            "in": "query",
+            "description": "Filter by circuit, any part of the name (ignoring case)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinTableRows"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemJson"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemJson"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
             "headers": {
               "X-Request-Id": {
                 "description": "This header identifies the call",
@@ -24264,6 +24735,251 @@
           }
         },
         "description": "List of aggregated station maintenances"
+      },
+      "AddAnalysis": {
+        "required": [
+          "abis_replaced",
+          "accepted",
+          "errors",
+          "info",
+          "insert_rows",
+          "overlaps",
+          "summary_by_code",
+          "to_delete",
+          "to_insert",
+          "update",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "info": {
+            "$ref": "#/components/schemas/BinTableInfo"
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "sha256 of the canonical CSV of the table that was analysed (the value a backup taken now would have); absent when the file could not be read"
+          },
+          "accepted": {
+            "type": "boolean",
+            "description": "False when any blocking error exists: the whole file is rejected and nothing would be written"
+          },
+          "update": {
+            "type": "boolean",
+            "description": "Replace every row of the ABIs present in the file"
+          },
+          "to_insert": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "insert_rows": {
+            "type": "array",
+            "description": "Line of the file of each row to insert",
+            "items": {
+              "type": "integer",
+              "description": "Line of the file of each row to insert",
+              "format": "int32"
+            }
+          },
+          "to_delete": {
+            "type": "array",
+            "description": "Rows deleted first when update is true",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "description": "Rows deleted first when update is true"
+              },
+              "description": "Rows deleted first when update is true"
+            }
+          },
+          "abis_replaced": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "description": "Blocking errors, all reported together",
+            "items": {
+              "$ref": "#/components/schemas/FindingDto"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FindingDto"
+            }
+          },
+          "summary_by_code": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "description": "Number of findings per code",
+              "format": "int32"
+            },
+            "description": "Number of findings per code"
+          },
+          "overlaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverlapDto"
+            }
+          }
+        }
+      },
+      "BinTableInfo": {
+        "required": [
+          "environment",
+          "storage_account",
+          "table_name"
+        ],
+        "type": "object",
+        "properties": {
+          "environment": {
+            "type": "string",
+            "description": "Environment served by this API-Config instance",
+            "example": "UAT"
+          },
+          "table_name": {
+            "type": "string",
+            "description": "Azure table with the BIN ranges",
+            "example": "pagopauweuafmsaissuerrangetable"
+          },
+          "storage_account": {
+            "type": "string",
+            "description": "Storage account holding the table (never the key)",
+            "example": "pagopauweuafmsa"
+          }
+        }
+      },
+      "Conflict": {
+        "required": [
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "table = row already stored; file = earlier row of the same file",
+            "enum": [
+              "table",
+              "file"
+            ]
+          },
+          "file_row": {
+            "type": "integer",
+            "description": "Line of the file when source is file",
+            "format": "int32"
+          },
+          "partition_key": {
+            "type": "string"
+          },
+          "row_key": {
+            "type": "string"
+          },
+          "abi": {
+            "type": "string"
+          },
+          "low_range": {
+            "type": "string"
+          },
+          "high_range": {
+            "type": "string"
+          }
+        }
+      },
+      "FindingDto": {
+        "required": [
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Code of the check, e.g. ADD-E08 (E = blocking, W = warning)",
+            "example": "ADD-E08"
+          },
+          "row": {
+            "type": "integer",
+            "description": "Line of the Excel file (header = 1); absent when not tied to a row",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "description": "Human readable message"
+          }
+        }
+      },
+      "OverlapDto": {
+        "required": [
+          "abi",
+          "bin",
+          "conflicts",
+          "high_range",
+          "low_range",
+          "padded_bin",
+          "row"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "description": "Line of the Excel file",
+            "format": "int32"
+          },
+          "bin": {
+            "type": "string"
+          },
+          "padded_bin": {
+            "type": "string",
+            "description": "BIN extended to 19 digits with zeros, as afm-calculator looks it up"
+          },
+          "low_range": {
+            "type": "string"
+          },
+          "high_range": {
+            "type": "string"
+          },
+          "abi": {
+            "type": "string"
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Conflict"
+            }
+          }
+        }
+      },
+      "BinTableRows": {
+        "required": [
+          "page_info",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "description": "Rows as stored in the table: every property is a string; a legacy row may lack some",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "description": "Rows as stored in the table: every property is a string; a legacy row may lack some"
+              },
+              "description": "Rows as stored in the table: every property is a string; a legacy row may lack some"
+            }
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
       }
     },
     "securitySchemes": {

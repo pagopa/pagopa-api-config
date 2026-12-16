@@ -164,6 +164,26 @@ bash api-test/setup_env_api_test.sh l load
 
 ---
 
+## BIN table 🏦
+
+Read-only section to browse the BIN table used by afm-calculator (Azure Table Storage, one table per
+environment) and to preview what a PSP Excel file would do (the dry-run of the `binmgr add` CLI of
+`pagopa-afm-calculator/scripts`). Nothing is written to Azure.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /bin-table/info` | Environment, table and storage account served by this instance |
+| `GET /bin-table/rows` | Rows of the table, filtered by `bin` (prefix), `abi` (prefix), `circuit` (any part, ignoring case), paginated |
+| `POST /bin-table/add/analyze` | Multipart `.xlsx` (+ `update` flag): plan with errors/warnings per code (`ADD-E..`/`ADD-W..`) and overlapping ranges |
+
+The domain rules are a Java port of `binmgr` (see `core/bintable/domain`) and are covered by plain JUnit tests
+in `src/test/java/.../core/bintable` (`AddPlannerTest`, `AddValidatorTest`, `RangeMathTest`, ...).
+
+| Configuration | Description |
+|---|---|
+| `BIN_TABLE_ENVIRONMENT` | `DEV`, `UAT` or `PROD`; defaults to `ENV` (set by helm). It also fixes the table name |
+| `BIN_TABLE_STORAGE_CONNECTION_STRING` | Secret: connection string of the storage account of the BIN table of this environment. When empty the endpoints answer `503` |
+
 ## Contributors 👥
 Made with ❤️ by PagoPa S.p.A.
 
