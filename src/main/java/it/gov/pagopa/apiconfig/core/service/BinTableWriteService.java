@@ -4,6 +4,9 @@ import it.gov.pagopa.apiconfig.core.bintable.domain.AddPlan;
 import it.gov.pagopa.apiconfig.core.bintable.domain.AddPlanner;
 import it.gov.pagopa.apiconfig.core.bintable.domain.BackupOperation;
 import it.gov.pagopa.apiconfig.core.bintable.csv.MigrationCsvReader;
+import it.gov.pagopa.apiconfig.core.bintable.domain.ChangeSet;
+import it.gov.pagopa.apiconfig.core.bintable.domain.ChangeSetPlan;
+import it.gov.pagopa.apiconfig.core.bintable.domain.ChangeSetPlanner;
 import it.gov.pagopa.apiconfig.core.bintable.domain.CheckFailedException;
 import it.gov.pagopa.apiconfig.core.bintable.domain.Finding;
 import it.gov.pagopa.apiconfig.core.bintable.domain.MigratePlan;
@@ -21,6 +24,7 @@ import it.gov.pagopa.apiconfig.core.exception.AppException;
 import it.gov.pagopa.apiconfig.core.model.bintable.ApplyResult;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupDto;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableInfo;
+import it.gov.pagopa.apiconfig.core.model.bintable.ChangeSetAnalysis;
 import it.gov.pagopa.apiconfig.core.model.bintable.FindingDto;
 import it.gov.pagopa.apiconfig.core.model.bintable.MigrateAnalysis;
 import it.gov.pagopa.apiconfig.core.model.bintable.RestoreAnalysis;
@@ -306,6 +310,77 @@ public class BinTableWriteService {
     List<Finding> all = new ArrayList<>(a);
     all.addAll(b);
     return all;
+  }
+
+  // ---- manual changes -----------------------------------------------------------------------
+
+  /** Dry-run of a set of manual row changes (insert, update, delete). Nothing is written. */
+  public ChangeSetAnalysis analyzeChanges(ChangeSet changeSet) {
+    BinTableInfo info = readService.info();
+    List<Map<String, String>> current = table.readSnapshot();
+    ChangeSetPlan plan = ChangeSetPlanner.plan(changeSet, current);
+
+    List<FindingDto> errors = new ArrayList<>();
+    List<FindingDto> warnings = new ArrayList<>();
+    Map<String, Integer> summary = new TreeMap<>();
+    for (Finding finding : plan.findings()) {
+      (finding.isError() ? errors : warnings).add(toDto(finding));
+      summary.merge(finding.code(), 1, Integer::sum);
+    }
+    log.info(
+        "BIN table change set analysis: {} operations, {} errors, {} changes",
+        changeSet.operations().size(),
+        errors.size(),
+        plan.changes().size());
+    return ChangeSetAnalysis.builder()
+        .info(info)
+        .fingerprint(SnapshotFingerprint.fingerprint(current))
+        .accepted(!plan.hasErrors())
+        .changes(plan.changes().stream().map(ChangeSetAnalysis.ChangeDto::of).toList())
+        .overlaps(plan.overlaps().stream().map(BinTableService::toDto).toList())
+        .errors(errors)
+        .warnings(warnings)
+        .summaryByCode(summary)
+        .build();
+  }
+
+  /**
+   * Applies a set of manual changes: backup ({@code row-edit}) first, then the deletes, inserts and
+   * replaces. An update replaces the row only if nobody changed it since it was read (ETag). Each
+   * row is touched by one operation only (ROW-E05), so the order of the writes does not matter.
+   */
+  public ApplyResult applyChanges(ChangeSet changeSet, String fingerprint, String label) {
+    ChangeSetPlan[] planned = new ChangeSetPlan[1]; // needed to verify the result
+
+    return runner.run(
+        fingerprint,
+        BackupOperation.ROW_EDIT,
+        label,
+        "",
+        stored -> {
+          ChangeSetPlan plan = ChangeSetPlanner.plan(changeSet, valuesOf(stored));
+          planned[0] = plan;
+          List<TableOperation> deletes = new ArrayList<>();
+          List<TableOperation> writes = new ArrayList<>();
+          for (ChangeSetPlan.Change change : plan.changes()) {
+            switch (change.kind()) {
+              case "insert" -> writes.add(new TableOperation.Insert(change.after()));
+              case "update" -> writes.add(new TableOperation.Replace(change.after(), etagOf(stored, change.before())));
+              default ->
+                  deletes.add(
+                      new TableOperation.Delete(
+                          change.before().get("PartitionKey"), change.before().get("RowKey"), etagOf(stored, change.before())));
+            }
+          }
+          return new ApplyRunner.WritePlan(deletes, writes, false, plan.findings(), plan.hasErrors());
+        },
+        after ->
+            planned[0].changes().stream()
+                .allMatch(
+                    change ->
+                        change.after() == null
+                            ? !hasKey(after, change.before())
+                            : containsRow(after, change.after())));
   }
 
   // ---- backups ------------------------------------------------------------------------------

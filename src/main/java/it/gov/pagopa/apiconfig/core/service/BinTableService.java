@@ -181,7 +181,7 @@ public class BinTableService {
         .build();
   }
 
-  private static OverlapDto toDto(Overlap overlap) {
+  static OverlapDto toDto(Overlap overlap) {
     return OverlapDto.builder()
         .row(overlap.row())
         .bin(overlap.bin())

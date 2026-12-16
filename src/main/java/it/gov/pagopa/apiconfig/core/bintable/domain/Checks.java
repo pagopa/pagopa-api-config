@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Catalog of the checks of {@code add} (ADD-), {@code migrate} (MIG-) and {@code restore} (RST-),
+ * Catalog of the checks of {@code add} (ADD-), {@code migrate} (MIG-), {@code restore} (RST-) and the manual changes (ROW-),
  * ported from {@code binmgr/checks.py}. Codes are shown to the user as {@code [ADD-E08]} and keep
  * the same code as in {@code scripts/README.md} of afm-calculator. {@code E} = blocking, {@code W} =
  * warning.
@@ -74,7 +74,24 @@ public final class Checks {
               "RST-W02",
               "The backup has no integrity metadata: the sha256 and row count check is skipped"));
 
-  public static final Map<String, Check> ALL_CHECKS = merge(ADD_CHECKS, MIGRATE_CHECKS, RESTORE_CHECKS);
+  public static final Map<String, Check> ROW_CHECKS =
+      catalog(
+          check("ROW-E01", "The change set or one of its operations is malformed"),
+          check("ROW-E02", "An update or delete targets a row that does not exist"),
+          check("ROW-E03", "An update changes the PartitionKey or the RowKey"),
+          check(
+              "ROW-E04",
+              "An update leaves a range empty, not numeric, above Java Long.MAX_VALUE or with LOW_RANGE"
+                  + " greater than HIGH_RANGE"),
+          check("ROW-E05", "The same row is touched by more than one operation"),
+          check(
+              "ROW-W01",
+              "An update sets a range that is not 19 characters long or is more precise than the BIN"),
+          check("ROW-W02", "An update makes the range overlap rows of other ABIs"),
+          check("ROW-W03", "A delete leaves the BIN not covered by any row"));
+
+  public static final Map<String, Check> ALL_CHECKS =
+      merge(ADD_CHECKS, MIGRATE_CHECKS, RESTORE_CHECKS, ROW_CHECKS);
 
   private Checks() {}
 

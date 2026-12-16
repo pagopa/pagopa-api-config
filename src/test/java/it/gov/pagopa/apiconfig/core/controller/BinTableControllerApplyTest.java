@@ -16,6 +16,7 @@ import it.gov.pagopa.apiconfig.core.exception.AppException;
 import it.gov.pagopa.apiconfig.core.model.bintable.ApplyResult;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupDto;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupList;
+import it.gov.pagopa.apiconfig.core.model.bintable.ChangeSetAnalysis;
 import it.gov.pagopa.apiconfig.core.model.bintable.MigrateAnalysis;
 import it.gov.pagopa.apiconfig.core.model.bintable.RestoreAnalysis;
 import it.gov.pagopa.apiconfig.core.service.BinTableWriteService;
@@ -191,6 +192,39 @@ class BinTableControllerApplyTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.completed").value(true));
     mvc.perform(post("/bin-table/restore/apply").contentType("application/json").content("{\"backup_name\":\"x.csv\"}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void postChangesAnalyzeParsesTheOperationsAndReturnsTheAnalysis() throws Exception {
+    when(writeService.analyzeChanges(any()))
+        .thenReturn(ChangeSetAnalysis.builder().fingerprint("abc").accepted(true).changes(List.of()).overlaps(List.of())
+            .errors(List.of()).warnings(List.of()).summaryByCode(java.util.Map.of()).build());
+
+    mvc.perform(
+            post("/bin-table/changes/analyze")
+                .contentType("application/json")
+                .content("{\"operations\":[{\"kind\":\"update\",\"partition_key\":\"402360\",\"row_key\":\"402360\",\"values\":{\"CIRCUIT\":\"MASTERCARD\"}}]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.accepted").value(true));
+    mvc.perform(post("/bin-table/changes/analyze").contentType("application/json").content("{}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void postChangesApplyReturnsTheResultAndRequiresTheFingerprint() throws Exception {
+    when(writeService.applyChanges(any(), eq("abc"), eq("fix"))).thenReturn(completed());
+
+    mvc.perform(
+            post("/bin-table/changes/apply")
+                .contentType("application/json")
+                .content("{\"operations\":[{\"kind\":\"delete\",\"partition_key\":\"1\",\"row_key\":\"1\"}],\"fingerprint\":\"abc\",\"label\":\"fix\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.completed").value(true));
+    mvc.perform(
+            post("/bin-table/changes/apply")
+                .contentType("application/json")
+                .content("{\"operations\":[]}"))
         .andExpect(status().isBadRequest());
   }
 }

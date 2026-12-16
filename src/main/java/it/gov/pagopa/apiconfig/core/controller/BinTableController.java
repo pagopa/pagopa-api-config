@@ -16,6 +16,9 @@ import it.gov.pagopa.apiconfig.core.model.bintable.BackupList;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupRequest;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableInfo;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableRows;
+import it.gov.pagopa.apiconfig.core.model.bintable.ChangeSetAnalysis;
+import it.gov.pagopa.apiconfig.core.model.bintable.ChangeSetApplyRequest;
+import it.gov.pagopa.apiconfig.core.model.bintable.ChangeSetRequest;
 import it.gov.pagopa.apiconfig.core.model.bintable.MigrateAnalysis;
 import it.gov.pagopa.apiconfig.core.model.bintable.RestoreAnalysis;
 import it.gov.pagopa.apiconfig.core.model.bintable.RestoreAnalyzeRequest;
@@ -669,5 +672,122 @@ public class BinTableController {
   public ResponseEntity<ApplyResult> applyRestore(@RequestBody @Valid RestoreApplyRequest request) {
     return ResponseEntity.ok(
         binTableWriteService.applyRestore(request.getBackupName(), request.getFingerprint(), request.getLabel()));
+  }
+
+  @Operation(
+      summary =
+          "Analyze a set of manual row changes (insert, update, delete): shows what would change and"
+              + " the problems found (ROW- and ADD- codes). Nothing is written",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Analysis; accepted=false when a blocking error exists",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ChangeSetAnalysis.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable or backup failed (nothing written)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @PostMapping(
+      value = "/changes/analyze",
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<ChangeSetAnalysis> analyzeChanges(@RequestBody @Valid ChangeSetRequest request) {
+    return ResponseEntity.ok(binTableWriteService.analyzeChanges(request.toChangeSet()));
+  }
+
+  @Operation(
+      summary =
+          "Apply a set of manual row changes: stores a row-edit backup of the table first, then writes."
+              + " Fails with 409 if the table changed after the analysis",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Outcome; completed=false when a write failed (the backup is the way back)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ApplyResult.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "409",
+            description = "The table changed after the analysis: analyze again",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "422",
+            description = "The change set has blocking errors: nothing was written",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable or backup failed (nothing written)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @PostMapping(
+      value = "/changes/apply",
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<ApplyResult> applyChanges(@RequestBody @Valid ChangeSetApplyRequest request) {
+    return ResponseEntity.ok(
+        binTableWriteService.applyChanges(request.toChangeSet(), request.getFingerprint(), request.getLabel()));
   }
 }
