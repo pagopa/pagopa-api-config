@@ -11,8 +11,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import it.gov.pagopa.apiconfig.core.model.ProblemJson;
 import it.gov.pagopa.apiconfig.core.model.bintable.AddAnalysis;
 import it.gov.pagopa.apiconfig.core.model.bintable.ApplyResult;
+import it.gov.pagopa.apiconfig.core.model.bintable.BackupDto;
+import it.gov.pagopa.apiconfig.core.model.bintable.BackupList;
+import it.gov.pagopa.apiconfig.core.model.bintable.BackupRequest;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableInfo;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableRows;
+import it.gov.pagopa.apiconfig.core.model.bintable.MigrateAnalysis;
 import it.gov.pagopa.apiconfig.core.service.BinTableService;
 import it.gov.pagopa.apiconfig.core.service.BinTableWriteService;
 import javax.validation.constraints.NotBlank;
@@ -25,6 +29,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -286,5 +291,241 @@ public class BinTableController {
           @RequestParam(required = false)
           String label) {
     return ResponseEntity.ok(binTableWriteService.applyAdd(file, update, fingerprint, label));
+  }
+
+  @Operation(
+      summary = "Take a backup of the BIN table now",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "The backup that was stored",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = BackupDto.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable or backup failed",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @PostMapping(value = "/backups", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<BackupDto> createBackup(@RequestBody(required = false) BackupRequest request) {
+    return ResponseEntity.ok(
+        binTableWriteService.createManualBackup(request == null ? null : request.getLabel()));
+  }
+
+  @Operation(
+      summary = "List the backups of the BIN table, oldest first",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "OK",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = BackupList.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @GetMapping(value = "/backups", produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<BackupList> getBackups(
+      @Parameter(description = "From (ISO-8601 date or date-time; no offset means UTC)")
+          @RequestParam(required = false)
+          String from,
+      @Parameter(description = "To (same format); a date alone includes that whole day")
+          @RequestParam(required = false)
+          String to) {
+    return ResponseEntity.ok(binTableWriteService.listBackups(from, to));
+  }
+
+  @Operation(
+      summary =
+          "Analyze a migrate CSV (BIN;ABI_FROM;ABI_TO): shows what migrate would do (dry-run). Nothing"
+              + " is written and the file is not stored",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Analysis; accepted=false when the file has blocking errors",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = MigrateAnalysis.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @PostMapping(
+      value = "/migrate/analyze",
+      consumes = {MediaType.MULTIPART_FORM_DATA_VALUE},
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<MigrateAnalysis> analyzeMigrate(
+      @NotNull
+          @Parameter(
+              description = "CSV (;-delimited, UTF-8) with the columns BIN, ABI_FROM, ABI_TO",
+              required = true,
+              content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE))
+          @RequestParam("file")
+          MultipartFile file) {
+    return ResponseEntity.ok(binTableWriteService.analyzeMigrate(file));
+  }
+
+  @Operation(
+      summary =
+          "Apply a migrate CSV: stores a backup of the table (with the name of the file), then changes"
+              + " the ABI of the rows. Fails with 409 if the table changed after the analysis",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Outcome; completed=false when a write stopped halfway (the backup is the way back)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ApplyResult.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "409",
+            description = "The table changed after the analysis: analyze again",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "422",
+            description = "The file has blocking errors: nothing was written",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable or backup failed (nothing written)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @PostMapping(
+      value = "/migrate/apply",
+      consumes = {MediaType.MULTIPART_FORM_DATA_VALUE},
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<ApplyResult> applyMigrate(
+      @NotNull
+          @Parameter(
+              description = "CSV (;-delimited, UTF-8) with the columns BIN, ABI_FROM, ABI_TO",
+              required = true,
+              content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE))
+          @RequestParam("file")
+          MultipartFile file,
+      @Parameter(description = "Fingerprint returned by the analysis of the same file", required = true)
+          @RequestParam("fingerprint")
+          @NotBlank
+          String fingerprint,
+      @Parameter(description = "Free text stored with the backup (max 200 characters)")
+          @RequestParam(required = false)
+          String label) {
+    return ResponseEntity.ok(binTableWriteService.applyMigrate(file, fingerprint, label));
   }
 }

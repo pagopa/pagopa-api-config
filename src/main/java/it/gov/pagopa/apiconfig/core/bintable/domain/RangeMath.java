@@ -45,6 +45,16 @@ public final class RangeMath {
     return padRight(bin, '0');
   }
 
+  /** A LOW_RANGE extended to 19 digits with zeros (only the checks that need it use this). */
+  public static String padLow(String low) {
+    return padRight(low, '0');
+  }
+
+  /** A HIGH_RANGE extended to 19 digits with nines. */
+  public static String padHigh(String high) {
+    return padRight(high, '9');
+  }
+
   /** Digits-only text to number (leading zeros allowed, like {@code Long.parseLong}), else empty. */
   public static Optional<BigInteger> toNumber(String value) {
     if (value == null) {

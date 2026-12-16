@@ -4,7 +4,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,6 +15,8 @@ import it.gov.pagopa.apiconfig.core.exception.AppError;
 import it.gov.pagopa.apiconfig.core.exception.AppException;
 import it.gov.pagopa.apiconfig.core.model.bintable.ApplyResult;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupDto;
+import it.gov.pagopa.apiconfig.core.model.bintable.BackupList;
+import it.gov.pagopa.apiconfig.core.model.bintable.MigrateAnalysis;
 import it.gov.pagopa.apiconfig.core.service.BinTableWriteService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -86,5 +90,71 @@ class BinTableControllerApplyTest {
     mvc.perform(multipart("/bin-table/add/apply").file(file()).param("fingerprint", "abc"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.title").value("BIN table changed"));
+  }
+
+  @Test
+  void postBackupsCreatesAManualBackup() throws Exception {
+    when(writeService.createManualBackup("before"))
+        .thenReturn(BackupDto.builder().blobName("t/20261209T101451Z_manual.csv").operation("manual").label("before").sourceFile("").build());
+
+    mvc.perform(post("/bin-table/backups").contentType("application/json").content("{\"label\":\"before\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.operation").value("manual"))
+        .andExpect(jsonPath("$.label").value("before"));
+  }
+
+  @Test
+  void postBackupsWithoutABodyIsAllowed() throws Exception {
+    when(writeService.createManualBackup(null))
+        .thenReturn(BackupDto.builder().blobName("t/20261209T101451Z_manual.csv").operation("manual").build());
+
+    mvc.perform(post("/bin-table/backups")).andExpect(status().isOk());
+  }
+
+  @Test
+  void getBackupsReturnsTheSourceFileOfTheAddBackups() throws Exception {
+    when(writeService.listBackups("2026-12-01", null))
+        .thenReturn(
+            BackupList.builder()
+                .backups(List.of(BackupDto.builder().blobName("t/20261209T101451Z_add.csv").operation("add").sourceFile("psp.xlsx").label("").build()))
+                .build());
+
+    mvc.perform(get("/bin-table/backups").param("from", "2026-12-01"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.backups[0].source_file").value("psp.xlsx"));
+  }
+
+  @Test
+  void postMigrateAnalyzeReturnsThePlan() throws Exception {
+    when(writeService.analyzeMigrate(any()))
+        .thenReturn(
+            MigrateAnalysis.builder()
+                .fingerprint("abc")
+                .accepted(true)
+                .updates(List.of(new MigrateAnalysis.MigrateUpdate("402360", "402360", "402360", "07601", "08000", 2)))
+                .notFound(List.of())
+                .abiMismatches(List.of())
+                .multiRow(List.of())
+                .rangeEvents(List.of())
+                .errors(List.of())
+                .warnings(List.of())
+                .summaryByCode(java.util.Map.of())
+                .build());
+
+    mvc.perform(multipart("/bin-table/migrate/analyze").file(file()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.accepted").value(true))
+        .andExpect(jsonPath("$.updates[0].abi_to").value("08000"));
+    mvc.perform(multipart("/bin-table/migrate/analyze")).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void postMigrateApplyReturnsTheResult() throws Exception {
+    when(writeService.applyMigrate(any(), eq("abc"), eq(null))).thenReturn(completed());
+
+    mvc.perform(multipart("/bin-table/migrate/apply").file(file()).param("fingerprint", "abc"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.completed").value(true));
+    mvc.perform(multipart("/bin-table/migrate/apply").file(file())).andExpect(status().isBadRequest());
   }
 }

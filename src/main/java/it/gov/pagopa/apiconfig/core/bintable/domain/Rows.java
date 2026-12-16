@@ -17,6 +17,12 @@ public final class Rows {
 
   private Rows() {}
 
+  /** True when both rows have the same (PartitionKey, RowKey). */
+  public static boolean sameKey(Map<String, String> a, Map<String, String> b) {
+    return a.getOrDefault("PartitionKey", "").equals(b.getOrDefault("PartitionKey", ""))
+        && a.getOrDefault("RowKey", "").equals(b.getOrDefault("RowKey", ""));
+  }
+
   /** Python compares strings by code point; String.compareTo compares UTF-16 units. */
   public static int compareCodePoints(String a, String b) {
     return Arrays.compare(a.codePoints().toArray(), b.codePoints().toArray());
