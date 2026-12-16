@@ -17,8 +17,12 @@ import it.gov.pagopa.apiconfig.core.model.bintable.BackupRequest;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableInfo;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableRows;
 import it.gov.pagopa.apiconfig.core.model.bintable.MigrateAnalysis;
+import it.gov.pagopa.apiconfig.core.model.bintable.RestoreAnalysis;
+import it.gov.pagopa.apiconfig.core.model.bintable.RestoreAnalyzeRequest;
+import it.gov.pagopa.apiconfig.core.model.bintable.RestoreApplyRequest;
 import it.gov.pagopa.apiconfig.core.service.BinTableService;
 import it.gov.pagopa.apiconfig.core.service.BinTableWriteService;
+import javax.validation.Valid;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Positive;
@@ -527,5 +531,143 @@ public class BinTableController {
           @RequestParam(required = false)
           String label) {
     return ResponseEntity.ok(binTableWriteService.applyMigrate(file, fingerprint, label));
+  }
+
+  @Operation(
+      summary =
+          "Analyze a restore: checks the integrity of the backup and shows what would change in the"
+              + " table (dry-run). Nothing is written",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Analysis; accepted=false when a blocking error exists (RST-E04)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = RestoreAnalysis.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "404",
+            description = "No backup with that name (RST-E01)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "422",
+            description = "The backup is corrupted or malformed (RST-E02, RST-E03)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable or backup failed (nothing written)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @PostMapping(
+      value = "/restore/analyze",
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<RestoreAnalysis> analyzeRestore(@RequestBody @Valid RestoreAnalyzeRequest request) {
+    return ResponseEntity.ok(binTableWriteService.analyzeRestore(request.getBackupName()));
+  }
+
+  @Operation(
+      summary =
+          "Restore the whole table to a backup. A pre-restore backup of the current state is stored"
+              + " first. Fails with 409 if the table changed after the analysis",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Outcome; completed=false when a write stopped halfway (run it again)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ApplyResult.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Bad Request",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "404",
+            description = "No backup with that name (RST-E01)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "409",
+            description = "The table changed after the analysis: analyze again",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "422",
+            description = "The backup is corrupted, malformed or has a blocking error (RST-E02..E04)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable or backup failed (nothing written)",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @PostMapping(
+      value = "/restore/apply",
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<ApplyResult> applyRestore(@RequestBody @Valid RestoreApplyRequest request) {
+    return ResponseEntity.ok(
+        binTableWriteService.applyRestore(request.getBackupName(), request.getFingerprint(), request.getLabel()));
   }
 }

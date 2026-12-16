@@ -43,17 +43,18 @@ public class ApplyRunner {
   /**
    * What an operation wants to write, already turned into table operations.
    *
-   * @param deletes run first
-   * @param writes run after the deletes
-   * @param stopBeforeWritesIfDeleteFails the {@code --update} rule: a failed delete must not be
-   *     followed by inserts, or the table would mix old and new rows of the same ABI
+   * @param first run first (the deletes of {@code add --update}; the upserts of a restore)
+   * @param then run after {@code first} (the inserts of {@code add --update}; the deletes of a restore)
+   * @param stopIfFirstFails do not run {@code then} when something of {@code first} failed: after a
+   *     failed delete the inserts would mix old and new rows of the same ABI; after failed upserts
+   *     the deletes of a restore would leave the table emptier than the backup
    * @param findings the warnings (and errors) of the plan
    * @param hasErrors a blocking error: nothing may be written
    */
   public record WritePlan(
-      List<TableOperation> deletes,
-      List<TableOperation> writes,
-      boolean stopBeforeWritesIfDeleteFails,
+      List<TableOperation> first,
+      List<TableOperation> then,
+      boolean stopIfFirstFails,
       List<Finding> findings,
       boolean hasErrors) {}
 
@@ -93,7 +94,7 @@ public class ApplyRunner {
       throw new AppException(AppError.BIN_TABLE_PLAN_REJECTED, String.join(", ", codes));
     }
     List<FindingDto> warnings = plan.findings().stream().map(ApplyRunner::toDto).toList();
-    if (plan.deletes().isEmpty() && plan.writes().isEmpty()) {
+    if (plan.first().isEmpty() && plan.then().isEmpty()) {
       log.info("BIN table apply: nothing to do, no backup taken");
       return ApplyResult.builder()
           .applied(false)
@@ -107,14 +108,14 @@ public class ApplyRunner {
     // The backup is exactly the state that was fingerprint-checked; no write happens before it.
     BackupInfo backup = backupService.createFrom(before, operation, label, sourceFile);
 
-    List<OperationResult> results = new ArrayList<>(table.apply(plan.deletes()));
-    boolean deleteFailed = results.stream().anyMatch(r -> !r.ok());
+    List<OperationResult> results = new ArrayList<>(table.apply(plan.first()));
+    boolean firstFailed = results.stream().anyMatch(r -> !r.ok());
     int notAttempted = 0;
-    if (deleteFailed && plan.stopBeforeWritesIfDeleteFails()) {
-      notAttempted = plan.writes().size();
-      log.error("BIN table apply: a delete failed, the {} writes were skipped", notAttempted);
+    if (firstFailed && plan.stopIfFirstFails()) {
+      notAttempted = plan.then().size();
+      log.error("BIN table apply: a first-step write failed, the {} next writes were skipped", notAttempted);
     } else {
-      results.addAll(table.apply(plan.writes()));
+      results.addAll(table.apply(plan.then()));
     }
 
     long failed = results.stream().filter(r -> !r.ok()).count();

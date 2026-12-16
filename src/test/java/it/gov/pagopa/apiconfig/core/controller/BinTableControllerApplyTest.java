@@ -17,6 +17,7 @@ import it.gov.pagopa.apiconfig.core.model.bintable.ApplyResult;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupDto;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupList;
 import it.gov.pagopa.apiconfig.core.model.bintable.MigrateAnalysis;
+import it.gov.pagopa.apiconfig.core.model.bintable.RestoreAnalysis;
 import it.gov.pagopa.apiconfig.core.service.BinTableWriteService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -156,5 +157,40 @@ class BinTableControllerApplyTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.completed").value(true));
     mvc.perform(multipart("/bin-table/migrate/apply").file(file())).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void postRestoreAnalyzeReturnsTheCountsAndRequiresABackupName() throws Exception {
+    when(writeService.analyzeRestore("20261209T101451Z_add.csv"))
+        .thenReturn(
+            RestoreAnalysis.builder()
+                .fingerprint("abc")
+                .accepted(true)
+                .toInsert(List.of())
+                .toReplace(List.of(java.util.Map.of("PartitionKey", "402360")))
+                .toDelete(List.of())
+                .unchanged(7)
+                .errors(List.of())
+                .warnings(List.of())
+                .note(RestoreAnalysis.NOTE)
+                .build());
+
+    mvc.perform(post("/bin-table/restore/analyze").contentType("application/json").content("{\"backup_name\":\"20261209T101451Z_add.csv\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.unchanged").value(7))
+        .andExpect(jsonPath("$.to_replace[0].PartitionKey").value("402360"));
+    mvc.perform(post("/bin-table/restore/analyze").contentType("application/json").content("{}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void postRestoreApplyReturnsTheResultAndRequiresTheFingerprint() throws Exception {
+    when(writeService.applyRestore("x.csv", "abc", "undo")).thenReturn(completed());
+
+    mvc.perform(post("/bin-table/restore/apply").contentType("application/json").content("{\"backup_name\":\"x.csv\",\"fingerprint\":\"abc\",\"label\":\"undo\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.completed").value(true));
+    mvc.perform(post("/bin-table/restore/apply").contentType("application/json").content("{\"backup_name\":\"x.csv\"}"))
+        .andExpect(status().isBadRequest());
   }
 }

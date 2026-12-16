@@ -8,6 +8,8 @@ import it.gov.pagopa.apiconfig.core.bintable.domain.CheckFailedException;
 import it.gov.pagopa.apiconfig.core.bintable.domain.Finding;
 import it.gov.pagopa.apiconfig.core.bintable.domain.MigratePlan;
 import it.gov.pagopa.apiconfig.core.bintable.domain.MigratePlanner;
+import it.gov.pagopa.apiconfig.core.bintable.domain.RestorePlan;
+import it.gov.pagopa.apiconfig.core.bintable.domain.RestorePlanner;
 import it.gov.pagopa.apiconfig.core.bintable.domain.Rows;
 import it.gov.pagopa.apiconfig.core.bintable.domain.SnapshotFingerprint;
 import it.gov.pagopa.apiconfig.core.bintable.excel.ExcelReader;
@@ -21,6 +23,7 @@ import it.gov.pagopa.apiconfig.core.model.bintable.BackupDto;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableInfo;
 import it.gov.pagopa.apiconfig.core.model.bintable.FindingDto;
 import it.gov.pagopa.apiconfig.core.model.bintable.MigrateAnalysis;
+import it.gov.pagopa.apiconfig.core.model.bintable.RestoreAnalysis;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupList;
 import java.io.IOException;
 import java.io.InputStream;
@@ -232,6 +235,77 @@ public class BinTableWriteService {
 
   private static FindingDto toDto(Finding finding) {
     return FindingDto.builder().code(finding.code()).row(finding.row()).message(finding.message()).build();
+  }
+
+  // ---- restore ------------------------------------------------------------------------------
+
+  /** Dry-run of a restore: integrity check of the backup (RST-E01..E03) and the diff with the table. */
+  public RestoreAnalysis analyzeRestore(String backupName) {
+    BinTableInfo info = readService.info();
+    BinTableBackupService.Downloaded backup = backupService.download(backupName);
+    List<Map<String, String>> current = table.readSnapshot();
+    RestorePlan plan = RestorePlanner.plan(current, backup.rows());
+
+    List<FindingDto> errors = new ArrayList<>();
+    List<FindingDto> warnings = new ArrayList<>();
+    for (Finding finding : concat(backup.findings(), plan.findings())) {
+      (finding.isError() ? errors : warnings).add(toDto(finding));
+    }
+    log.info(
+        "BIN table restore analysis: {} to insert, {} to replace, {} to delete, {} unchanged",
+        plan.toInsert().size(),
+        plan.toReplace().size(),
+        plan.toDelete().size(),
+        plan.unchanged());
+    return RestoreAnalysis.builder()
+        .info(info)
+        .fingerprint(SnapshotFingerprint.fingerprint(current))
+        .backup(BackupDto.of(backup.info()))
+        .accepted(!plan.hasErrors())
+        .toInsert(plan.toInsert())
+        .toReplace(plan.toReplace())
+        .toDelete(plan.toDelete())
+        .unchanged(plan.unchanged())
+        .errors(errors)
+        .warnings(warnings)
+        .note(RestoreAnalysis.NOTE)
+        .build();
+  }
+
+  /**
+   * Brings the whole table back to the backup. A {@code pre-restore} backup of the current state is
+   * stored first, so even a restore of the wrong backup can be undone. Rows are upserted first and
+   * deleted last, so the table is never empty; if an upsert fails the deletes are skipped. The
+   * result is verified against the backup. Running it again after an interruption is safe.
+   */
+  public ApplyResult applyRestore(String backupName, String fingerprint, String label) {
+    BinTableBackupService.Downloaded backup = backupService.download(backupName);
+
+    return runner.run(
+        fingerprint,
+        BackupOperation.PRE_RESTORE,
+        label,
+        "",
+        stored -> {
+          RestorePlan plan = RestorePlanner.plan(valuesOf(stored), backup.rows());
+          List<TableOperation> upserts = new ArrayList<>();
+          plan.toInsert().forEach(row -> upserts.add(new TableOperation.Upsert(row)));
+          plan.toReplace().forEach(row -> upserts.add(new TableOperation.Upsert(row)));
+          List<TableOperation> deletes = new ArrayList<>();
+          for (Map<String, String> row : plan.toDelete()) {
+            deletes.add(new TableOperation.Delete(row.get("PartitionKey"), row.get("RowKey"), etagOf(stored, row)));
+          }
+          List<Finding> findings = new ArrayList<>(backup.findings());
+          findings.addAll(plan.findings());
+          return new ApplyRunner.WritePlan(upserts, deletes, true, findings, plan.hasErrors());
+        },
+        after -> RestorePlanner.plan(after, backup.rows()).isNoop());
+  }
+
+  private static List<Finding> concat(List<Finding> a, List<Finding> b) {
+    List<Finding> all = new ArrayList<>(a);
+    all.addAll(b);
+    return all;
   }
 
   // ---- backups ------------------------------------------------------------------------------
