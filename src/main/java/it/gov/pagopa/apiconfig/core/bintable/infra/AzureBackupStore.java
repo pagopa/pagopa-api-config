@@ -101,6 +101,24 @@ public class AzureBackupStore implements BackupStore {
     }
   }
 
+  @Override
+  public void delete(String blobName) {
+    try {
+      container().getBlockBlobReference(blobName).delete();
+    } catch (StorageException e) {
+      if (e.getHttpStatusCode() == HTTP_NOT_FOUND) {
+        throw new NoSuchElementException(blobName);
+      }
+      log.error("Cannot delete a BIN table backup: HTTP {}", e.getHttpStatusCode());
+      throw new AppException(AppError.AZURE_STORAGE_ERROR);
+    } catch (AppException e) {
+      throw e;
+    } catch (Exception e) {
+      log.error("Cannot delete a BIN table backup: {}", e.getClass().getSimpleName());
+      throw new AppException(AppError.AZURE_STORAGE_ERROR);
+    }
+  }
+
   private CloudBlobContainer container() {
     if (!properties.isConfigured()) {
       throw new AppException(AppError.BIN_TABLE_NOT_CONFIGURED);

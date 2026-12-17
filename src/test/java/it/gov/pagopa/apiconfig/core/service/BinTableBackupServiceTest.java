@@ -201,4 +201,38 @@ class BinTableBackupServiceTest {
     assertEquals(HttpStatus.NOT_FOUND, error.getHttpStatus());
     assertTrue(error.getMessage().contains("RST-E01"));
   }
+
+  // ---- delete -------------------------------------------------------------------------------
+
+  @Test
+  void deleteRemovesTheBlobGivenTheShortNameOrTheFullOne() {
+    BackupInfo first = serviceAt(Instant.parse("2026-12-08T09:00:00Z")).create(BackupOperation.ADD, "", "");
+    BackupInfo second = serviceAt(Instant.parse("2026-12-09T09:00:00Z")).create(BackupOperation.MANUAL, "", "");
+
+    service.delete(first.blobName().substring(first.blobName().indexOf('/') + 1));
+    service.delete(second.blobName());
+
+    assertEquals(0, service.list(null, null).size());
+    assertTrue(backups.blobs.isEmpty());
+  }
+
+  @Test
+  void deletingAnUnknownBackupIs404AndTouchesNothing() {
+    BackupInfo kept = serviceAt(Instant.parse("2026-12-08T09:00:00Z")).create(BackupOperation.ADD, "", "");
+
+    AppException error = assertThrows(AppException.class, () -> service.delete("20990101T000000Z_manual.csv"));
+
+    assertEquals(HttpStatus.NOT_FOUND, error.getHttpStatus());
+    assertTrue(backups.blobs.containsKey(kept.blobName()));
+  }
+
+  @Test
+  void aBlobOfAnotherTableCannotBeDeleted() {
+    backups.upload("othertable/20261201T080000Z_add.csv", "PartitionKey,RowKey\n".getBytes(), Map.of("operation", "add"));
+
+    AppException error = assertThrows(AppException.class, () -> service.delete("othertable/20261201T080000Z_add.csv"));
+
+    assertEquals(HttpStatus.NOT_FOUND, error.getHttpStatus());
+    assertTrue(backups.blobs.containsKey("othertable/20261201T080000Z_add.csv"));
+  }
 }

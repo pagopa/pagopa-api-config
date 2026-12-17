@@ -128,4 +128,15 @@ class InMemoryStoresTest {
     assertEquals(7, backups.list("t/").get(0).rowCount());
     assertThrows(NoSuchElementException.class, () -> backups.download("t/none.csv"));
   }
+
+  @Test
+  void backupDeleteRemovesTheBlobAndAnUnknownOneIsNotFound() {
+    InMemoryBackupStore backups = new InMemoryBackupStore();
+    backups.upload("t/20261201T080000Z_add.csv", new byte[] {1}, Map.of("operation", "add"));
+
+    backups.delete("t/20261201T080000Z_add.csv");
+
+    assertEquals(0, backups.list("t/").size());
+    assertThrows(java.util.NoSuchElementException.class, () -> backups.delete("t/20261201T080000Z_add.csv"));
+  }
 }

@@ -34,7 +34,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -348,7 +350,7 @@ public class BinTableController {
   }
 
   @Operation(
-      summary = "List the backups of the BIN table, oldest first",
+      summary = "List the backups of the BIN table, newest first, one page at a time",
       security = {
         @SecurityRequirement(name = "ApiKey"),
         @SecurityRequirement(name = "Authorization")
@@ -395,8 +397,64 @@ public class BinTableController {
           String from,
       @Parameter(description = "To (same format); a date alone includes that whole day")
           @RequestParam(required = false)
-          String to) {
-    return ResponseEntity.ok(binTableWriteService.listBackups(from, to));
+          String to,
+      @Parameter(description = "Number of elements on one page. Default = 50")
+          @RequestParam(required = false, defaultValue = "50")
+          @Positive
+          Integer limit,
+      @Parameter(description = "Page number. Page value starts from 0")
+          @RequestParam(required = false, defaultValue = "0")
+          @PositiveOrZero
+          Integer page) {
+    return ResponseEntity.ok(binTableWriteService.listBackups(from, to, page, limit));
+  }
+
+  @Operation(
+      summary =
+          "Delete one backup of the BIN table. This cannot be undone: the backup is gone for good",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(responseCode = "204", description = "Deleted", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "404",
+            description = "No backup with this name in the table of this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(
+            responseCode = "500",
+            description = "Service unavailable",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(
+            responseCode = "503",
+            description = "BIN table not configured for this environment",
+            content =
+                @Content(
+                    mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @DeleteMapping(value = "/backups/{backupName:.+}")
+  public ResponseEntity<Void> deleteBackup(
+      @Parameter(
+              description =
+                  "File name of the backup, as in the list: yyyyMMddTHHmmssZ_operation.csv",
+              required = true)
+          @PathVariable("backupName")
+          String backupName) {
+    binTableWriteService.deleteBackup(backupName);
+    return ResponseEntity.noContent().build();
   }
 
   @Operation(

@@ -21,4 +21,7 @@ public interface BackupStore {
 
   /** @throws java.util.NoSuchElementException if there is no such blob */
   byte[] download(String blobName);
+
+  /** @throws java.util.NoSuchElementException if there is no such blob */
+  void delete(String blobName);
 }

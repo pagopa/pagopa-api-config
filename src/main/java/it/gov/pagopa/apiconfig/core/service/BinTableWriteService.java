@@ -2,6 +2,7 @@ package it.gov.pagopa.apiconfig.core.service;
 
 import it.gov.pagopa.apiconfig.core.bintable.domain.AddPlan;
 import it.gov.pagopa.apiconfig.core.bintable.domain.AddPlanner;
+import it.gov.pagopa.apiconfig.core.bintable.domain.BackupInfo;
 import it.gov.pagopa.apiconfig.core.bintable.domain.BackupOperation;
 import it.gov.pagopa.apiconfig.core.bintable.csv.MigrationCsvReader;
 import it.gov.pagopa.apiconfig.core.bintable.domain.ChangeSet;
@@ -21,6 +22,7 @@ import it.gov.pagopa.apiconfig.core.bintable.port.StoredRow;
 import it.gov.pagopa.apiconfig.core.bintable.port.TableOperation;
 import it.gov.pagopa.apiconfig.core.exception.AppError;
 import it.gov.pagopa.apiconfig.core.exception.AppException;
+import it.gov.pagopa.apiconfig.core.model.PageInfo;
 import it.gov.pagopa.apiconfig.core.model.bintable.ApplyResult;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupDto;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableInfo;
@@ -43,6 +45,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -391,13 +394,34 @@ public class BinTableWriteService {
   }
 
   /**
-   * Backups in time order. {@code from} and {@code to} are ISO-8601 (a date, or a date-time with
-   * or without offset; no offset means UTC); a {@code to} given as a date includes that whole day.
+   * One page of the backups, newest first. {@code from} and {@code to} are ISO-8601 (a date, or a
+   * date-time with or without offset; no offset means UTC); a {@code to} given as a date includes
+   * that whole day. The period is applied before the page is cut.
    */
-  public BackupList listBackups(String from, String to) {
-    List<BackupDto> backups =
-        backupService.list(parseWhen(from, false), parseWhen(to, true)).stream().map(BackupDto::of).toList();
-    return BackupList.builder().backups(backups).build();
+  public BackupList listBackups(String from, String to, int page, int limit) {
+    // the service answers oldest first: the newest backup is the one a user usually looks for
+    List<BackupInfo> oldestFirst = backupService.list(parseWhen(from, false), parseWhen(to, true));
+    List<BackupDto> all = IntStream.range(0, oldestFirst.size())
+        .mapToObj(index -> BackupDto.of(oldestFirst.get(oldestFirst.size() - 1 - index)))
+        .toList();
+    int start = (int) Math.min((long) page * limit, all.size());
+    List<BackupDto> pageItems = all.subList(start, Math.min(start + limit, all.size()));
+    return BackupList.builder()
+        .backups(pageItems)
+        .pageInfo(
+            PageInfo.builder()
+                .page(page)
+                .limit(limit)
+                .itemsFound(pageItems.size())
+                .totalItems((long) all.size())
+                .totalPages((all.size() + limit - 1) / limit)
+                .build())
+        .build();
+  }
+
+  /** Deletes one backup of this table; the backups are never needed by any other operation. */
+  public void deleteBackup(String name) {
+    backupService.delete(name);
   }
 
   private static Instant parseWhen(String text, boolean endOfDay) {

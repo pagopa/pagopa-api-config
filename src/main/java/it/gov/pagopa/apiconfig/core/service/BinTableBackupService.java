@@ -160,6 +160,27 @@ public class BinTableBackupService {
     return new Downloaded(info, rows, findings);
   }
 
+  /**
+   * Deletes a backup of this table. {@code name} is the blob name or just the part after the table;
+   * only a blob listed under this table can be deleted, whatever the name looks like.
+   *
+   * @throws AppException BIN_TABLE_BACKUP_NOT_FOUND if there is no such backup
+   */
+  public void delete(String name) {
+    String tableName = environment().tableName();
+    String blobName = name.contains("/") ? name : tableName + "/" + name;
+    boolean exists = backups.list(tableName + "/").stream().anyMatch(info -> info.blobName().equals(blobName));
+    if (!exists) {
+      throw new AppException(AppError.BIN_TABLE_BACKUP_NOT_FOUND, name);
+    }
+    try {
+      backups.delete(blobName);
+    } catch (NoSuchElementException e) {
+      throw new AppException(AppError.BIN_TABLE_BACKUP_NOT_FOUND, name);
+    }
+    log.info("BIN table backup deleted: {}", blobName);
+  }
+
   private BinTableEnvironment environment() {
     return properties.environment().orElseThrow(() -> new AppException(AppError.BIN_TABLE_NOT_CONFIGURED));
   }

@@ -3,7 +3,9 @@ package it.gov.pagopa.apiconfig.core.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import it.gov.pagopa.apiconfig.ApiConfig;
 import it.gov.pagopa.apiconfig.core.exception.AppError;
 import it.gov.pagopa.apiconfig.core.exception.AppException;
+import it.gov.pagopa.apiconfig.core.model.PageInfo;
 import it.gov.pagopa.apiconfig.core.model.bintable.ApplyResult;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupDto;
 import it.gov.pagopa.apiconfig.core.model.bintable.BackupList;
@@ -115,7 +118,7 @@ class BinTableControllerApplyTest {
 
   @Test
   void getBackupsReturnsTheSourceFileOfTheAddBackups() throws Exception {
-    when(writeService.listBackups("2026-12-01", null))
+    when(writeService.listBackups("2026-12-01", null, 0, 50))
         .thenReturn(
             BackupList.builder()
                 .backups(List.of(BackupDto.builder().blobName("t/20261209T101451Z_add.csv").operation("add").sourceFile("psp.xlsx").label("").build()))
@@ -226,5 +229,34 @@ class BinTableControllerApplyTest {
                 .contentType("application/json")
                 .content("{\"operations\":[]}"))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void getBackupsPassesPageAndLimitAndReturnsPageInfo() throws Exception {
+    when(writeService.listBackups(null, null, 2, 20))
+        .thenReturn(
+            BackupList.builder()
+                .backups(List.of())
+                .pageInfo(PageInfo.builder().page(2).limit(20).itemsFound(0).totalItems(45L).totalPages(3).build())
+                .build());
+
+    mvc.perform(get("/bin-table/backups").param("page", "2").param("limit", "20"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page_info.page").value(2))
+        .andExpect(jsonPath("$.page_info.total_items").value(45))
+        .andExpect(jsonPath("$.page_info.total_pages").value(3));
+  }
+
+  @Test
+  void getBackupsRejectsANegativePageOrAZeroLimit() throws Exception {
+    mvc.perform(get("/bin-table/backups").param("page", "-1")).andExpect(status().isBadRequest());
+    mvc.perform(get("/bin-table/backups").param("limit", "0")).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void deleteBackupAnswers204AndPassesTheNameWithItsExtension() throws Exception {
+    mvc.perform(delete("/bin-table/backups/20261209T101451Z_add.csv")).andExpect(status().isNoContent());
+
+    verify(writeService).deleteBackup("20261209T101451Z_add.csv");
   }
 }

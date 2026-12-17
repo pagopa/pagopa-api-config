@@ -64,4 +64,12 @@ public class InMemoryBackupStore implements BackupStore {
     }
     return data;
   }
+
+  @Override
+  public void delete(String blobName) {
+    if (blobs.remove(blobName) == null) {
+      throw new NoSuchElementException(blobName);
+    }
+    metadata.remove(blobName);
+  }
 }
