@@ -20,7 +20,7 @@ AZURITE = (
     "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;"
 )
 BACKUP_CONTAINER = "bin-table-backups"  # in the real environments Terraform creates it
-TABLE = "pagopadweuafmsaissuerrangetable"  # DEV table, as served by BIN_TABLE_ENVIRONMENT=DEV
+TABLE = "pagopadweuafmsaissuerrangetable"  # DEV table, as served by ENV=DEV
 
 
 def row(bin_, abi, circuit, category="D"):

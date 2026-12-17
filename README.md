@@ -181,7 +181,8 @@ has an **analyze** step (dry-run, nothing is written) and an **apply** step.
 | `POST /bin-table/changes/analyze` | JSON `operations` (insert / update / delete of single rows): plan with `ROW-` and `ADD-` codes |
 | `POST /bin-table/changes/apply` | Same operations + `fingerprint` (+ `label`): backup, then write |
 | `POST /bin-table/backups` | Takes a manual backup (optional JSON `{label}`) |
-| `GET /bin-table/backups` | Lists the backups (`from`, `to`: ISO-8601; a date alone means the whole day, no zone means UTC) |
+| `GET /bin-table/backups` | Lists the backups, newest first, paginated (`page` from 0, `limit` default 50; `from`, `to`: ISO-8601; a date alone means the whole day, no zone means UTC) |
+| `DELETE /bin-table/backups/{backupName}` | Deletes one backup (`yyyyMMddTHHmmssZ_operation.csv`, as in the list); `404` if it is not a backup of this table. It cannot be undone |
 | `POST /bin-table/restore/analyze` | JSON `{backup_name}`: integrity check of the backup (`RST-E..`) and diff with the table |
 | `POST /bin-table/restore/apply` | JSON `{backup_name, fingerprint, label}`: pre-restore backup, then the table is brought back to the backup |
 
@@ -212,9 +213,9 @@ The domain rules are covered by plain JUnit tests in `src/test/java/.../core/bin
 
 | Configuration | Description |
 |---|---|
-| `BIN_TABLE_ENVIRONMENT` | `DEV`, `UAT` or `PROD`; defaults to `ENV` (set by helm). It also fixes the table name |
+| `ENV` | `dev`, `uat` or `prod`, set by each helm chart (locally set it yourself). It fixes the table name; any other value makes the endpoints answer `503` |
 | `BIN_TABLE_STORAGE_CONNECTION_STRING` | Secret: connection string of the storage account of the BIN table of this environment. When empty the endpoints answer `503` |
-| `BIN_TABLE_BACKUP_CONTAINER` | Blob container of the backups, default `bin-table-backups`. It must exist in the same storage account |
+| `BIN_TABLE_BACKUP_CONTAINER` | Blob container of the backups, default `bin-table-backups` (set explicitly in the helm env-config). It must exist in the same storage account |
 
 ## Contributors 👥
 Made with ❤️ by PagoPa S.p.A.

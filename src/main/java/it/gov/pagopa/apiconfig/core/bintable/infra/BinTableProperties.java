@@ -26,7 +26,7 @@ public class BinTableProperties {
 
   @Autowired
   public BinTableProperties(
-      // helm sets ENV to dev/uat/prod; BIN_TABLE_ENVIRONMENT overrides it when set
+      // helm sets ENV to dev/uat/prod; locally the ENV variable must be set
       @Value("${bintable.environment:}") String environment,
       @Value("${bintable.storage.connection-string:}") String connectionString,
       @Value("${bintable.storage.backup-container:bin-table-backups}") String backupContainer) {
