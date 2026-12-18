@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import it.gov.pagopa.apiconfig.core.bintable.excel.AddAnalysisReportWriter;
 import it.gov.pagopa.apiconfig.core.model.ProblemJson;
 import it.gov.pagopa.apiconfig.core.model.bintable.AddAnalysis;
 import it.gov.pagopa.apiconfig.core.model.bintable.ApplyResult;
@@ -31,6 +32,8 @@ import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Positive;
 import javax.validation.constraints.PositiveOrZero;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -53,6 +56,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Tag(name = "BIN Table", description = "BIN ranges used by afm-calculator")
 @Validated
 public class BinTableController {
+
+  private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
   @Autowired private BinTableService binTableService;
 
@@ -218,6 +223,67 @@ public class BinTableController {
           @RequestParam(required = false, defaultValue = "false")
           boolean update) {
     return ResponseEntity.ok(binTableService.analyzeAdd(file, update));
+  }
+
+  @Operation(
+      summary =
+          "Analyzes a PSP Excel like add/analyze and returns the result as an Excel report (errors, warnings"
+              + " and overlapping ranges) to hand to the PSP. Nothing is written",
+      security = {
+        @SecurityRequirement(name = "ApiKey"),
+        @SecurityRequirement(name = "Authorization")
+      },
+      tags = {"BIN Table"})
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "The report, an .xlsx file",
+            content =
+                @Content(
+                    mediaType = XLSX,
+                    schema = @Schema(type = "string", format = "binary"))),
+        @ApiResponse(responseCode = "400", description = "Bad Request", content = @Content(schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "429", description = "Too many requests", content = @Content(schema = @Schema())),
+        @ApiResponse(responseCode = "500", description = "Service unavailable", content = @Content(schema = @Schema(implementation = ProblemJson.class))),
+        @ApiResponse(responseCode = "503", description = "BIN table not configured for this environment", content = @Content(schema = @Schema(implementation = ProblemJson.class)))
+      })
+  @PostMapping(
+      value = "/add/analyze/report",
+      consumes = {MediaType.MULTIPART_FORM_DATA_VALUE},
+      produces = XLSX)
+  public ResponseEntity<byte[]> analyzeAddReport(
+      @NotNull
+          @Parameter(
+              description = "PSP Excel (.xlsx) with the BINs to add",
+              required = true,
+              content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE))
+          @RequestParam("file")
+          MultipartFile file,
+      @Parameter(description = "Replace every row of the ABIs present in the file. Default = false")
+          @RequestParam(required = false, defaultValue = "false")
+          boolean update) {
+    byte[] report = AddAnalysisReportWriter.write(binTableService.analyzeAdd(file, update));
+    return ResponseEntity.ok()
+        .header(
+            HttpHeaders.CONTENT_DISPOSITION,
+            ContentDisposition.attachment().filename(reportName(file.getOriginalFilename())).build().toString())
+        .contentType(MediaType.parseMediaType(XLSX))
+        .body(report);
+  }
+
+  /**
+   * Name of the report: the name of the uploaded file without extension plus "-report.xlsx". The name comes from the
+   * caller, so only letters, digits, dot, dash and underscore survive.
+   */
+  private static String reportName(String originalFilename) {
+    String base = originalFilename == null ? "" : originalFilename;
+    int dot = base.lastIndexOf('.');
+    String safe = (dot > 0 ? base.substring(0, dot) : base).replaceAll("[^A-Za-z0-9._-]", "_");
+    safe = safe.replaceAll("^\\.+", "");
+    return (safe.isEmpty() ? "analisi" : safe.substring(0, Math.min(safe.length(), 80))) + "-report.xlsx";
   }
 
   @Operation(

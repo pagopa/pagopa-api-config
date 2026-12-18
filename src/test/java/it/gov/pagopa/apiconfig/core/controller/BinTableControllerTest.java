@@ -2,6 +2,7 @@ package it.gov.pagopa.apiconfig.core.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -21,6 +23,7 @@ import it.gov.pagopa.apiconfig.core.model.PageInfo;
 import it.gov.pagopa.apiconfig.core.model.bintable.AddAnalysis;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableInfo;
 import it.gov.pagopa.apiconfig.core.model.bintable.BinTableRows;
+import it.gov.pagopa.apiconfig.core.model.bintable.FindingDto;
 import it.gov.pagopa.apiconfig.core.service.BinTableService;
 import java.util.List;
 import java.util.Map;
@@ -119,5 +122,45 @@ class BinTableControllerTest {
         .andExpect(jsonPath("$.to_insert[0].LOW_RANGE").value("4023600000000000000"));
 
     mvc.perform(multipart("/bin-table/add/analyze")).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void analyzeAddReportReturnsTheExcelWithTheNameOfTheFile() throws Exception {
+    AddAnalysis analysis =
+        AddAnalysis.builder()
+            .errors(List.of(FindingDto.builder().code("ADD-E08").row(2).message("too short").build()))
+            .warnings(List.of())
+            .overlaps(List.of())
+            .build();
+    when(service.analyzeAdd(any(), anyBoolean())).thenReturn(analysis);
+    MockMultipartFile file = new MockMultipartFile("file", "psp 2024.xlsx", "application/octet-stream", new byte[] {1});
+
+    byte[] body =
+        mvc.perform(multipart("/bin-table/add/analyze/report").file(file))
+            .andExpect(status().isOk())
+            .andExpect(
+                content().contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+            .andExpect(header().string("Content-Disposition", containsString("psp_2024-report.xlsx")))
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+
+    // it is a real workbook with the finding of the analysis
+    try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(body))) {
+      assertEquals("ADD-E08", book.getSheet("Errori e avvisi").getRow(1).getCell(1).getStringCellValue());
+    }
+  }
+
+  @Test
+  void theNameOfTheReportNeverCarriesWhatTheCallerSentInTheFileName() throws Exception {
+    when(service.analyzeAdd(any(), anyBoolean()))
+        .thenReturn(AddAnalysis.builder().errors(List.of()).warnings(List.of()).overlaps(List.of()).build());
+    MockMultipartFile file =
+        new MockMultipartFile("file", "a\"\r\nX-Evil: 1.xlsx", "application/octet-stream", new byte[] {1});
+
+    mvc.perform(multipart("/bin-table/add/analyze/report").file(file))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Disposition", not(containsString("Evil: "))))
+        .andExpect(header().string("Content-Disposition", containsString("-report.xlsx")));
   }
 }
