@@ -88,6 +88,7 @@ microservice-chart: &microservice-chart
   envConfig: &envConfig
     JAVA_OPTS: "-XX:-UseBASE64Intrinsics"
     ENV: "uat"
+    BIN_TABLE_BACKUP_CONTAINER: "bin-table-backups"
     AFM_MARKETPLACE_HOST: 'https://api.uat.platform.pagopa.it/afm/marketplace-service/v1'
     AFM_UTILS_HOST: 'https://api.uat.platform.pagopa.it/afm/utils/v1'
     CORS_CONFIGURATION: '{"origins": ["*"], "methods": ["*"]}'
@@ -121,6 +122,7 @@ microservice-chart: &microservice-chart
     ICA_STORAGE_CONNECTION_STRING: 'api-config-ica-u-sa-connection-string'
     AZURE_STORAGE_CONNECTION_STRING: 'api-config-ica-u-sa-connection-string'
     OTEL_EXPORTER_OTLP_HEADERS: elastic-apm-secret-token
+    BIN_TABLE_STORAGE_CONNECTION_STRING: 'afm-bin-table-sa-connection-string'
   keyvault:
     name: "pagopa-u-apiconfig-kv"
     tenantId: "7788edaf-0346-4068-9d79-c868aed15b3d"
