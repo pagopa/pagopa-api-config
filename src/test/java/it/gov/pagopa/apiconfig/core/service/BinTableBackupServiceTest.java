@@ -227,6 +227,17 @@ class BinTableBackupServiceTest {
   }
 
   @Test
+  void aNameWithLineBreaksIsNeverFoundAndTouchesNothing() {
+    BackupInfo kept = serviceAt(Instant.parse("2026-12-08T09:00:00Z")).create(BackupOperation.ADD, "", "");
+    String forged = kept.blobName() + "\r\nINFO forged log line";
+
+    AppException error = assertThrows(AppException.class, () -> service.delete(forged));
+
+    assertEquals(HttpStatus.NOT_FOUND, error.getHttpStatus());
+    assertTrue(backups.blobs.containsKey(kept.blobName()));
+  }
+
+  @Test
   void aBlobOfAnotherTableCannotBeDeleted() {
     backups.upload("othertable/20261201T080000Z_add.csv", "PartitionKey,RowKey\n".getBytes(), Map.of("operation", "add"));
 

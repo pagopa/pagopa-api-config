@@ -121,6 +121,19 @@ class BinTableWriteServiceBackupTest {
   }
 
   @Test
+  void aHugeLimitDoesNotOverflowThePagination() {
+    fiveBackups();
+
+    BackupList first = service.listBackups(null, null, 0, Integer.MAX_VALUE);
+    BackupList second = service.listBackups(null, null, 1, Integer.MAX_VALUE);
+
+    assertEquals(5, first.getBackups().size());
+    assertEquals(1, first.getPageInfo().getTotalPages());
+    assertEquals(0, second.getBackups().size()); // beyond the end, not a 500
+    assertEquals(1, second.getPageInfo().getTotalPages());
+  }
+
+  @Test
   void pagesAreCutAfterTheDateFilter() {
     fiveBackups();
 

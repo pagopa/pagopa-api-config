@@ -74,8 +74,10 @@ public class BinTableService {
             .toList();
 
     int total = matching.size();
+    // long arithmetic: page and limit come from the caller and their sum or product can overflow an int
     int from = (int) Math.min((long) page * limit, total);
-    List<Map<String, String>> pageRows = matching.subList(from, Math.min(from + limit, total));
+    int to = (int) Math.min((long) from + limit, total);
+    List<Map<String, String>> pageRows = matching.subList(from, to);
     return BinTableRows.builder()
         .rows(pageRows)
         .pageInfo(
@@ -84,7 +86,7 @@ public class BinTableService {
                 .limit(limit)
                 .itemsFound(pageRows.size())
                 .totalItems((long) total)
-                .totalPages((total + limit - 1) / limit)
+                .totalPages((int) (((long) total + limit - 1) / limit))
                 .build())
         .build();
   }

@@ -162,6 +162,20 @@ class BinTableServiceTest {
     assertTrue(service.rows(null, null, null, 9, 2).getRows().isEmpty()); // beyond the end: empty, not an error
   }
 
+  @Test
+  void aHugeLimitDoesNotOverflowThePagination() {
+    when(reader.readSnapshot())
+        .thenReturn(List.of(tableRow("400000", "1", "V"), tableRow("400001", "1", "V"), tableRow("400002", "1", "V")));
+
+    BinTableRows first = service.rows(null, null, null, 0, Integer.MAX_VALUE);
+    BinTableRows second = service.rows(null, null, null, 1, Integer.MAX_VALUE);
+
+    assertEquals(3, first.getRows().size());
+    assertEquals(1, first.getPageInfo().getTotalPages());
+    assertTrue(second.getRows().isEmpty()); // beyond the end, not a 500
+    assertEquals(1, second.getPageInfo().getTotalPages());
+  }
+
   // ---- analyze add -----------------------------------------------------------------------
 
   @Test
