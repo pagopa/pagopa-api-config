@@ -168,11 +168,15 @@ public class BinTableBackupService {
    */
   public void delete(String name) {
     String tableName = environment().tableName();
-    String blobName = name.contains("/") ? name : tableName + "/" + name;
-    boolean exists = backups.list(tableName + "/").stream().anyMatch(info -> info.blobName().equals(blobName));
-    if (!exists) {
-      throw new AppException(AppError.BIN_TABLE_BACKUP_NOT_FOUND, name);
-    }
+    String requested = name.contains("/") ? name : tableName + "/" + name;
+    // From here on only the name of the stored backup is used (never the text sent by the caller), so
+    // nothing the caller typed ends up in the log or in the delete call.
+    String blobName =
+        backups.list(tableName + "/").stream()
+            .map(BackupInfo::blobName)
+            .filter(requested::equals)
+            .findFirst()
+            .orElseThrow(() -> new AppException(AppError.BIN_TABLE_BACKUP_NOT_FOUND, name));
     try {
       backups.delete(blobName);
     } catch (NoSuchElementException e) {

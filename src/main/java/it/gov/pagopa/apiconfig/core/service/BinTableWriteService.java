@@ -404,8 +404,10 @@ public class BinTableWriteService {
     List<BackupDto> all = IntStream.range(0, oldestFirst.size())
         .mapToObj(index -> BackupDto.of(oldestFirst.get(oldestFirst.size() - 1 - index)))
         .toList();
+    // long arithmetic: page and limit come from the caller and their sum or product can overflow an int
     int start = (int) Math.min((long) page * limit, all.size());
-    List<BackupDto> pageItems = all.subList(start, Math.min(start + limit, all.size()));
+    int end = (int) Math.min((long) start + limit, all.size());
+    List<BackupDto> pageItems = all.subList(start, end);
     return BackupList.builder()
         .backups(pageItems)
         .pageInfo(
@@ -414,7 +416,7 @@ public class BinTableWriteService {
                 .limit(limit)
                 .itemsFound(pageItems.size())
                 .totalItems((long) all.size())
-                .totalPages((all.size() + limit - 1) / limit)
+                .totalPages((int) (((long) all.size() + limit - 1) / limit))
                 .build())
         .build();
   }
