@@ -123,7 +123,7 @@ public class BinTableService {
         fileRows.size(),
         plan.findings().stream().filter(Finding::isError).count(),
         plan.toInsert().size());
-    return toAnalysis(info, SnapshotFingerprint.fingerprint(table), update, plan);
+    return toAnalysis(info, SnapshotFingerprint.fingerprint(table), update, plan, fileRows);
   }
 
   private BinTableEnvironment requireConfigured() {
@@ -149,12 +149,13 @@ public class BinTableService {
         .build();
   }
 
-  private static AddAnalysis toAnalysis(BinTableInfo info, String fingerprint, boolean update, AddPlan plan) {
+  private static AddAnalysis toAnalysis(
+      BinTableInfo info, String fingerprint, boolean update, AddPlan plan, List<Map<String, String>> fileRows) {
     List<FindingDto> errors = new ArrayList<>();
     List<FindingDto> warnings = new ArrayList<>();
     Map<String, Integer> summary = new TreeMap<>();
     for (Finding finding : plan.findings()) {
-      (finding.isError() ? errors : warnings).add(toDto(finding));
+      (finding.isError() ? errors : warnings).add(toDto(finding, binOfRow(finding.row(), fileRows)));
       if (finding.code() != null) {
         summary.merge(finding.code(), 1, Integer::sum);
       }
@@ -176,11 +177,25 @@ public class BinTableService {
   }
 
   private static FindingDto toDto(Finding finding) {
+    return toDto(finding, null);
+  }
+
+  private static FindingDto toDto(Finding finding, String bin) {
     return FindingDto.builder()
         .code(finding.code())
         .row(finding.row())
+        .bin(bin)
         .message(finding.message())
         .build();
+  }
+
+  /** BIN of a spreadsheet line (header = line 1), or null when the finding is not tied to a row or the row has none. */
+  private static String binOfRow(Integer line, List<Map<String, String>> fileRows) {
+    if (line == null || line < 2 || line - 2 >= fileRows.size()) {
+      return null;
+    }
+    String bin = fileRows.get(line - 2).get("BIN");
+    return bin == null || bin.isBlank() ? null : bin.trim();
   }
 
   static OverlapDto toDto(Overlap overlap) {

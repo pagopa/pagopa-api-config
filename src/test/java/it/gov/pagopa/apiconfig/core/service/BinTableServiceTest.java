@@ -194,6 +194,27 @@ class BinTableServiceTest {
   }
 
   @Test
+  void everyFindingTiedToARowCarriesTheBinOfThatRow() throws IOException {
+    when(reader.readSnapshot()).thenReturn(List.of());
+    // row 2: ranges longer than the BIN allows (error); row 3: a category that is not P/C/D/R (warning)
+    String[] precise = {"511650", "01030", "VISA", "5116500100000000000", "5116500999999999999", "D - Debito"};
+    String[] unusual = {"512750", "01030", "VISA", "5127500000000000000", "5127509999999999999", "CREDIT"};
+
+    AddAnalysis analysis = service.analyzeAdd(excel(precise, unusual), false);
+
+    assertEquals("511650", analysis.getErrors().get(0).getBin());
+    assertEquals("512750", analysis.getWarnings().get(0).getBin());
+  }
+
+  @Test
+  void aFindingNotTiedToARowHasNoBin() throws IOException {
+    // an empty file: the missing columns are reported for the file, not for a row
+    AddAnalysis analysis = service.analyzeAdd(new MockMultipartFile("file", "psp.xlsx", null, new byte[] {1}), false);
+
+    assertEquals(null, analysis.getErrors().get(0).getBin());
+  }
+
+  @Test
   void aNumericCellRejectsTheFileWithAddE03() throws IOException {
     // A numeric ABI cell: built by hand because excel() only writes text cells.
     byte[] xlsx;

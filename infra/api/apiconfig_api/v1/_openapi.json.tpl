@@ -26787,6 +26787,10 @@
             "description": "Line of the Excel file (header = 1); absent when not tied to a row",
             "format": "int32"
           },
+          "bin": {
+            "type": "string",
+            "description": "BIN of the row the finding refers to; absent when not tied to a row or the row has no BIN"
+          },
           "message": {
             "type": "string",
             "description": "Human readable message"

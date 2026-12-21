@@ -22,8 +22,8 @@ class AddAnalysisReportWriterTest {
   private static final String LOW = "5163030000000000000";
   private static final String HIGH = "5163039999999999999";
 
-  private static FindingDto finding(String code, Integer row, String message) {
-    return FindingDto.builder().code(code).row(row).message(message).build();
+  private static FindingDto finding(String code, Integer row, String bin, String message) {
+    return FindingDto.builder().code(code).row(row).bin(bin).message(message).build();
   }
 
   private static OverlapDto overlap(int row) {
@@ -59,8 +59,8 @@ class AddAnalysisReportWriterTest {
 
   private static AddAnalysis analysis() {
     return AddAnalysis.builder()
-        .errors(List.of(finding("ADD-E12", 16, "BIN 516303 is already inside an existing range"), finding("ADD-E02", null, "Missing column")))
-        .warnings(List.of(finding("ADD-W01", 10, "PRODUCT_CATEGORY 'CREDIT' is not one of P/C/D/R")))
+        .errors(List.of(finding("ADD-E12", 16, "516303", "BIN 516303 is already inside an existing range"), finding("ADD-E02", null, null, "Missing column")))
+        .warnings(List.of(finding("ADD-W01", 10, "512750", "PRODUCT_CATEGORY 'CREDIT' is not one of P/C/D/R")))
         .overlaps(List.of(overlap(16), overlap(44)))
         .build();
   }
@@ -74,12 +74,14 @@ class AddAnalysisReportWriterTest {
       assertEquals("Tipo", text(header, 0));
       assertEquals("Codice", text(header, 1));
       assertEquals("Riga", text(header, 2));
-      assertEquals("Descrizione", text(header, 3));
+      assertEquals("BIN", text(header, 3));
+      assertEquals("Descrizione", text(header, 4));
 
       assertEquals("Errore", text(sheet.getRow(1), 0));
       assertEquals("ADD-E12", text(sheet.getRow(1), 1));
       assertEquals("16", text(sheet.getRow(1), 2));
-      assertEquals("BIN 516303 is already inside an existing range", text(sheet.getRow(1), 3));
+      assertEquals("516303", text(sheet.getRow(1), 3));
+      assertEquals("BIN 516303 is already inside an existing range", text(sheet.getRow(1), 4));
       // a finding not tied to a row leaves the cell empty
       assertEquals("ADD-E02", text(sheet.getRow(2), 1));
       assertNull(text(sheet.getRow(2), 2));

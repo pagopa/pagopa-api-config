@@ -49,7 +49,7 @@ public final class AddAnalysisReportWriter {
   }
 
   private static void writeFindings(Sheet sheet, CellStyle header, AddAnalysis analysis) {
-    writeHeader(sheet, header, "Tipo", "Codice", "Riga", "Descrizione");
+    writeHeader(sheet, header, "Tipo", "Codice", "Riga", "BIN", "Descrizione");
     int line = 1;
     for (FindingDto finding : nullSafe(analysis.getErrors())) {
       line = writeFinding(sheet, line, ERROR, finding);
@@ -57,11 +57,11 @@ public final class AddAnalysisReportWriter {
     for (FindingDto finding : nullSafe(analysis.getWarnings())) {
       line = writeFinding(sheet, line, WARNING, finding);
     }
-    finish(sheet, 4);
+    finish(sheet, 5);
   }
 
   private static int writeFinding(Sheet sheet, int line, String type, FindingDto finding) {
-    put(sheet.createRow(line), type, finding.getCode(), finding.getRow(), finding.getMessage());
+    put(sheet.createRow(line), type, finding.getCode(), finding.getRow(), finding.getBin(), finding.getMessage());
     return line + 1;
   }
 

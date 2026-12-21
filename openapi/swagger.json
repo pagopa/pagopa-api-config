@@ -20342,6 +20342,10 @@
     },
     "FindingDto": {
       "properties": {
+        "bin": {
+          "description": "BIN of the row the finding refers to; absent when not tied to a row or the row has no BIN",
+          "type": "string"
+        },
         "code": {
           "description": "Code of the check, e.g. ADD-E08 (E = blocking, W = warning)",
           "example": "ADD-E08",
