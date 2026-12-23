@@ -27,6 +27,7 @@
     <modelmapper-version>2.4.5</modelmapper-version>
     <log4j2.version>2.16.0</log4j2.version>
     <opencsv-version>5.6</opencsv-version>
+    <poi-version>5.2.5</poi-version>
     <commons-validator>1.7</commons-validator>
     <feign-version>12.1</feign-version>
     <postgresql-version>42.5.5</postgresql-version>
@@ -155,6 +156,13 @@
       <groupId>com.opencsv</groupId>
       <artifactId>opencsv</artifactId>
       <version>${opencsv-version}</version>
+    </dependency>
+
+    <!-- Reads the PSP Excel of the BIN table keeping the real cell types (numeric cells are refused) -->
+    <dependency>
+      <groupId>org.apache.poi</groupId>
+      <artifactId>poi-ooxml</artifactId>
+      <version>${poi-version}</version>
     </dependency>
 
     <!-- Start Azure -->

@@ -242,6 +242,1851 @@
         "summary": "Massive migration of the Station-CI relations"
       }
     },
+    "/bin-table/add/analyze": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "default": false,
+            "description": "Replace every row of the ABIs present in the file. Default = false",
+            "in": "query",
+            "name": "update",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "description": "PSP Excel (.xlsx) with the BINs to add",
+            "format": "binary",
+            "in": "formData",
+            "name": "file",
+            "required": true,
+            "type": "file"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis; accepted=false when the file has blocking errors",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/AddAnalysis"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "analyzeAdd",
+        "summary": "Analyze a PSP Excel file: shows what add would do (dry-run). Nothing is written and the file is not stored"
+      }
+    },
+    "/bin-table/add/analyze/report": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "produces": [
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        ],
+        "parameters": [
+          {
+            "default": false,
+            "description": "Replace every row of the ABIs present in the file. Default = false",
+            "in": "query",
+            "name": "update",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "description": "PSP Excel (.xlsx) with the BINs to add",
+            "format": "binary",
+            "in": "formData",
+            "name": "file",
+            "required": true,
+            "type": "file"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report, an .xlsx file",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "format": "binary",
+              "type": "string"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "analyzeAddReport",
+        "summary": "Analyzes a PSP Excel like add/analyze and returns the result as an Excel report (errors, warnings and overlapping ranges) to hand to the PSP. Nothing is written"
+      }
+    },
+    "/bin-table/add/apply": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "default": false,
+            "description": "Replace every row of the ABIs present in the file. Default = false",
+            "in": "query",
+            "name": "update",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "description": "Fingerprint returned by the analysis of the same file",
+            "in": "query",
+            "name": "fingerprint",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Free text stored with the backup (max 200 characters)",
+            "in": "query",
+            "name": "label",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "PSP Excel (.xlsx) with the BINs to add",
+            "format": "binary",
+            "in": "formData",
+            "name": "file",
+            "required": true,
+            "type": "file"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Outcome; completed=false when a write stopped halfway (the backup is the way back)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ApplyResult"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "409": {
+            "description": "The table changed after the analysis: analyze again",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "422": {
+            "description": "The file has blocking errors: nothing was written",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable or backup failed (nothing written)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "applyAdd",
+        "summary": "Apply a PSP Excel: stores a backup of the table (with the name of the file), then adds the rows. Fails with 409 if the table changed after the analysis"
+      }
+    },
+    "/bin-table/backups": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "description": "From (ISO-8601 date or date-time; no offset means UTC)",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "To (same format); a date alone includes that whole day",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "default": 50,
+            "description": "Number of elements on one page. Default = 50",
+            "format": "int32",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "default": 0,
+            "description": "Page number. Page value starts from 0",
+            "format": "int32",
+            "in": "query",
+            "minimum": 0,
+            "name": "page",
+            "required": false,
+            "type": "integer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/BackupList"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "getBackups",
+        "summary": "List the backups of the BIN table, newest first, one page at a time"
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "schema": {
+              "$ref": "#/definitions/BackupRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The backup that was stored",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/BackupDto"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable or backup failed",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "createBackup",
+        "summary": "Take a backup of the BIN table now"
+      }
+    },
+    "/bin-table/backups/{backupName}": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "delete": {
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "description": "File name of the backup, as in the list: yyyyMMddTHHmmssZ_operation.csv",
+            "in": "path",
+            "name": "backupName",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "404": {
+            "description": "No backup with this name in the table of this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "deleteBackup",
+        "summary": "Delete one backup of the BIN table. This cannot be undone: the backup is gone for good"
+      }
+    },
+    "/bin-table/changes/analyze": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChangeSetRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis; accepted=false when a blocking error exists",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ChangeSetAnalysis"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable or backup failed (nothing written)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "analyzeChanges",
+        "summary": "Analyze a set of manual row changes (insert, update, delete): shows what would change and the problems found (ROW- and ADD- codes). Nothing is written"
+      }
+    },
+    "/bin-table/changes/apply": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ChangeSetApplyRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Outcome; completed=false when a write failed (the backup is the way back)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ApplyResult"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "409": {
+            "description": "The table changed after the analysis: analyze again",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "422": {
+            "description": "The change set has blocking errors: nothing was written",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable or backup failed (nothing written)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "applyChanges",
+        "summary": "Apply a set of manual row changes: stores a row-edit backup of the table first, then writes. Fails with 409 if the table changed after the analysis"
+      }
+    },
+    "/bin-table/info": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/BinTableInfo"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "getInfo",
+        "summary": "Get the environment, table and storage account served by this instance"
+      }
+    },
+    "/bin-table/migrate/analyze": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "description": "CSV (;-delimited, UTF-8) with the columns BIN, ABI_FROM, ABI_TO",
+            "format": "binary",
+            "in": "formData",
+            "name": "file",
+            "required": true,
+            "type": "file"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis; accepted=false when the file has blocking errors",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/MigrateAnalysis"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "analyzeMigrate",
+        "summary": "Analyze a migrate CSV (BIN;ABI_FROM;ABI_TO): shows what migrate would do (dry-run). Nothing is written and the file is not stored"
+      }
+    },
+    "/bin-table/migrate/apply": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "description": "Fingerprint returned by the analysis of the same file",
+            "in": "query",
+            "name": "fingerprint",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "description": "Free text stored with the backup (max 200 characters)",
+            "in": "query",
+            "name": "label",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "CSV (;-delimited, UTF-8) with the columns BIN, ABI_FROM, ABI_TO",
+            "format": "binary",
+            "in": "formData",
+            "name": "file",
+            "required": true,
+            "type": "file"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Outcome; completed=false when a write stopped halfway (the backup is the way back)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ApplyResult"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "409": {
+            "description": "The table changed after the analysis: analyze again",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "422": {
+            "description": "The file has blocking errors: nothing was written",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable or backup failed (nothing written)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "applyMigrate",
+        "summary": "Apply a migrate CSV: stores a backup of the table (with the name of the file), then changes the ABI of the rows. Fails with 409 if the table changed after the analysis"
+      }
+    },
+    "/bin-table/restore/analyze": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RestoreAnalyzeRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis; accepted=false when a blocking error exists (RST-E04)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/RestoreAnalysis"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "404": {
+            "description": "No backup with that name (RST-E01)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "422": {
+            "description": "The backup is corrupted or malformed (RST-E02, RST-E03)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable or backup failed (nothing written)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "analyzeRestore",
+        "summary": "Analyze a restore: checks the integrity of the backup and shows what would change in the table (dry-run). Nothing is written"
+      }
+    },
+    "/bin-table/restore/apply": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RestoreApplyRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Outcome; completed=false when a write stopped halfway (run it again)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ApplyResult"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "404": {
+            "description": "No backup with that name (RST-E01)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "409": {
+            "description": "The table changed after the analysis: analyze again",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "422": {
+            "description": "The backup is corrupted, malformed or has a blocking error (RST-E02..E04)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable or backup failed (nothing written)",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "applyRestore",
+        "summary": "Restore the whole table to a backup. A pre-restore backup of the current state is stored first. Fails with 409 if the table changed after the analysis"
+      }
+    },
+    "/bin-table/rows": {
+      "parameters": [
+        {
+          "description": "This header identifies the call, if not passed it is self-generated. This ID is returned in the response.",
+          "in": "header",
+          "name": "X-Request-Id",
+          "type": "string"
+        }
+      ],
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "default": 50,
+            "description": "Number of elements on one page. Default = 50",
+            "format": "int32",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "description": "Page number. Page value starts from 0",
+            "format": "int32",
+            "in": "query",
+            "minimum": 0,
+            "name": "page",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "description": "Filter by BIN prefix (PartitionKey)",
+            "in": "query",
+            "name": "bin",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "Filter by ABI prefix",
+            "in": "query",
+            "name": "abi",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "description": "Filter by circuit, any part of the name (ignoring case)",
+            "in": "query",
+            "name": "circuit",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/BinTableRows"
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            }
+          },
+          "500": {
+            "description": "Service unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          },
+          "503": {
+            "description": "BIN table not configured for this environment",
+            "headers": {
+              "X-Request-Id": {
+                "description": "This header identifies the call",
+                "type": "string"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ProblemJson"
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Authorization": []
+          }
+        ],
+        "tags": [
+          "BIN Table"
+        ],
+        "operationId": "getRows",
+        "summary": "Get the rows of the BIN table"
+      }
+    },
     "/brokers": {
       "parameters": [
         {
@@ -16666,6 +18511,103 @@
     }
   },
   "definitions": {
+    "AddAnalysis": {
+      "properties": {
+        "info": {
+          "$ref": "#/definitions/BinTableInfo"
+        },
+        "abis_replaced": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "accepted": {
+          "description": "False when any blocking error exists: the whole file is rejected and nothing would be written",
+          "type": "boolean"
+        },
+        "errors": {
+          "description": "Blocking errors, all reported together",
+          "items": {
+            "$ref": "#/definitions/FindingDto"
+          },
+          "type": "array"
+        },
+        "fingerprint": {
+          "description": "sha256 of the canonical CSV of the table that was analysed (the value a backup taken now would have); absent when the file could not be read",
+          "type": "string"
+        },
+        "insert_rows": {
+          "description": "Line of the file of each row to insert",
+          "items": {
+            "description": "Line of the file of each row to insert",
+            "format": "int32",
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "overlaps": {
+          "items": {
+            "$ref": "#/definitions/OverlapDto"
+          },
+          "type": "array"
+        },
+        "summary_by_code": {
+          "additionalProperties": {
+            "description": "Number of findings per code",
+            "format": "int32",
+            "type": "integer"
+          },
+          "description": "Number of findings per code",
+          "type": "object"
+        },
+        "to_delete": {
+          "description": "Rows deleted first when update is true",
+          "items": {
+            "additionalProperties": {
+              "description": "Rows deleted first when update is true",
+              "type": "string"
+            },
+            "description": "Rows deleted first when update is true",
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "to_insert": {
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "update": {
+          "description": "Replace every row of the ABIs present in the file",
+          "type": "boolean"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/definitions/FindingDto"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "abis_replaced",
+        "accepted",
+        "errors",
+        "info",
+        "insert_rows",
+        "overlaps",
+        "summary_by_code",
+        "to_delete",
+        "to_insert",
+        "update",
+        "warnings"
+      ],
+      "type": "object"
+    },
     "AffectedCreditorInstitutionResource": {
       "description": "Distinct creditor institutions linked to the affected stations",
       "properties": {
@@ -16769,6 +18711,180 @@
         "environment",
         "name",
         "version"
+      ],
+      "type": "object"
+    },
+    "ApplyResult": {
+      "properties": {
+        "applied": {
+          "description": "False when the plan had nothing to do: nothing was written and no backup was taken",
+          "type": "boolean"
+        },
+        "backup": {
+          "$ref": "#/definitions/BackupDto"
+        },
+        "completed": {
+          "description": "True when every operation was written and the final check passed",
+          "type": "boolean"
+        },
+        "failed": {
+          "description": "Operations that failed",
+          "format": "int32",
+          "type": "integer"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/definitions/FailedOperation"
+          },
+          "type": "array"
+        },
+        "not_attempted": {
+          "description": "Operations skipped because an earlier step failed",
+          "format": "int32",
+          "type": "integer"
+        },
+        "verified": {
+          "description": "The table was read again and holds what the plan expected",
+          "type": "boolean"
+        },
+        "warnings": {
+          "description": "Non blocking findings of the plan",
+          "items": {
+            "$ref": "#/definitions/FindingDto"
+          },
+          "type": "array"
+        },
+        "written": {
+          "description": "Operations written",
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "applied",
+        "completed",
+        "failed",
+        "failures",
+        "not_attempted",
+        "verified",
+        "warnings",
+        "written"
+      ],
+      "type": "object"
+    },
+    "BackupDto": {
+      "properties": {
+        "blob_name": {
+          "description": "Name to give to restore",
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "created_utc": {
+          "description": "ISO-8601 instant, UTC",
+          "type": "string"
+        },
+        "label": {
+          "description": "Free text given when the backup was taken, empty if none",
+          "type": "string"
+        },
+        "operation": {
+          "description": "add, add-update, migrate, manual, pre-restore or row-edit",
+          "type": "string"
+        },
+        "row_count": {
+          "description": "Rows of the table when the backup was taken",
+          "format": "int32",
+          "type": "integer"
+        },
+        "source_file": {
+          "description": "Name of the Excel (add) or CSV (migrate) the change started from, empty if none",
+          "type": "string"
+        }
+      },
+      "required": [
+        "blob_name",
+        "created_utc",
+        "label",
+        "operation",
+        "source_file"
+      ],
+      "type": "object"
+    },
+    "BackupList": {
+      "properties": {
+        "backups": {
+          "items": {
+            "$ref": "#/definitions/BackupDto"
+          },
+          "type": "array"
+        },
+        "page_info": {
+          "$ref": "#/definitions/PageInfo"
+        }
+      },
+      "required": [
+        "backups",
+        "page_info"
+      ],
+      "type": "object"
+    },
+    "BackupRequest": {
+      "properties": {
+        "label": {
+          "description": "Free text stored with the backup (max 200 characters)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "BinTableInfo": {
+      "properties": {
+        "environment": {
+          "description": "Environment served by this API-Config instance",
+          "example": "UAT",
+          "type": "string"
+        },
+        "storage_account": {
+          "description": "Storage account holding the table (never the key)",
+          "example": "pagopauweuafmsa",
+          "type": "string"
+        },
+        "table_name": {
+          "description": "Azure table with the BIN ranges",
+          "example": "pagopauweuafmsaissuerrangetable",
+          "type": "string"
+        }
+      },
+      "required": [
+        "environment",
+        "storage_account",
+        "table_name"
+      ],
+      "type": "object"
+    },
+    "BinTableRows": {
+      "properties": {
+        "page_info": {
+          "$ref": "#/definitions/PageInfo"
+        },
+        "rows": {
+          "description": "Rows as stored in the table: every property is a string; a legacy row may lack some",
+          "items": {
+            "additionalProperties": {
+              "description": "Rows as stored in the table: every property is a string; a legacy row may lack some",
+              "type": "string"
+            },
+            "description": "Rows as stored in the table: every property is a string; a legacy row may lack some",
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "page_info",
+        "rows"
       ],
       "type": "object"
     },
@@ -17208,6 +19324,137 @@
       },
       "type": "object"
     },
+    "ChangeDto": {
+      "description": "What would be written; empty when the set is rejected",
+      "properties": {
+        "after": {
+          "additionalProperties": {
+            "description": "Row as it will be written; absent for a delete",
+            "type": "string"
+          },
+          "description": "Row as it will be written; absent for a delete",
+          "type": "object"
+        },
+        "before": {
+          "additionalProperties": {
+            "description": "Row as stored; absent for an insert",
+            "type": "string"
+          },
+          "description": "Row as stored; absent for an insert",
+          "type": "object"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "operation": {
+          "description": "Position in the set, from 1",
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "operation"
+      ],
+      "type": "object"
+    },
+    "ChangeSetAnalysis": {
+      "properties": {
+        "info": {
+          "$ref": "#/definitions/BinTableInfo"
+        },
+        "accepted": {
+          "description": "False when any blocking error exists: the whole set is rejected",
+          "type": "boolean"
+        },
+        "changes": {
+          "description": "What would be written; empty when the set is rejected",
+          "items": {
+            "$ref": "#/definitions/ChangeDto"
+          },
+          "type": "array"
+        },
+        "errors": {
+          "items": {
+            "$ref": "#/definitions/FindingDto"
+          },
+          "type": "array"
+        },
+        "fingerprint": {
+          "description": "sha256 of the canonical CSV of the table that was analysed",
+          "type": "string"
+        },
+        "overlaps": {
+          "description": "Ranges that collide with the range of an inserted or updated row",
+          "items": {
+            "$ref": "#/definitions/OverlapDto"
+          },
+          "type": "array"
+        },
+        "summary_by_code": {
+          "additionalProperties": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/definitions/FindingDto"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "accepted",
+        "changes",
+        "errors",
+        "fingerprint",
+        "info",
+        "overlaps",
+        "summary_by_code",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "ChangeSetApplyRequest": {
+      "properties": {
+        "fingerprint": {
+          "description": "Fingerprint returned by the analysis of the same operations",
+          "type": "string"
+        },
+        "label": {
+          "description": "Free text stored with the backup (max 200 characters)",
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/definitions/Operation"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "operations"
+      ],
+      "type": "object"
+    },
+    "ChangeSetRequest": {
+      "properties": {
+        "operations": {
+          "description": "Applied in this order, all or nothing; the position (from 1) is the operation number",
+          "items": {
+            "$ref": "#/definitions/Operation"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "operations"
+      ],
+      "type": "object"
+    },
     "Channel": {
       "properties": {
         "broker_description": {
@@ -17573,6 +19820,42 @@
       },
       "required": [
         "configuration_keys"
+      ],
+      "type": "object"
+    },
+    "Conflict": {
+      "properties": {
+        "abi": {
+          "type": "string"
+        },
+        "file_row": {
+          "description": "Line of the file when source is file",
+          "format": "int32",
+          "type": "integer"
+        },
+        "high_range": {
+          "type": "string"
+        },
+        "low_range": {
+          "type": "string"
+        },
+        "partition_key": {
+          "type": "string"
+        },
+        "row_key": {
+          "type": "string"
+        },
+        "source": {
+          "description": "table = row already stored; file = earlier row of the same file",
+          "enum": [
+            "table",
+            "file"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
       ],
       "type": "object"
     },
@@ -18036,6 +20319,50 @@
       "required": [
         "code_type",
         "encoding_code"
+      ],
+      "type": "object"
+    },
+    "FailedOperation": {
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "operation": {
+          "description": "insert, replace, merge, delete or upsert",
+          "type": "string"
+        },
+        "partition_key": {
+          "type": "string"
+        },
+        "row_key": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "FindingDto": {
+      "properties": {
+        "bin": {
+          "description": "BIN of the row the finding refers to; absent when not tied to a row or the row has no BIN",
+          "type": "string"
+        },
+        "code": {
+          "description": "Code of the check, e.g. ADD-E08 (E = blocking, W = warning)",
+          "example": "ADD-E08",
+          "type": "string"
+        },
+        "message": {
+          "description": "Human readable message",
+          "type": "string"
+        },
+        "row": {
+          "description": "Line of the Excel file (header = 1); absent when not tied to a row",
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "message"
       ],
       "type": "object"
     },
@@ -18598,6 +20925,288 @@
       },
       "type": "object"
     },
+    "MigrateAbiMismatch": {
+      "description": "MIG-W02: rows whose ABI is not ABI_FROM, left untouched",
+      "properties": {
+        "actual_abi": {
+          "type": "string"
+        },
+        "bin": {
+          "type": "string"
+        },
+        "expected_abi": {
+          "type": "string"
+        },
+        "partition_key": {
+          "type": "string"
+        },
+        "row": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "row_key": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "MigrateAnalysis": {
+      "properties": {
+        "info": {
+          "$ref": "#/definitions/BinTableInfo"
+        },
+        "abi_mismatches": {
+          "description": "MIG-W02: rows whose ABI is not ABI_FROM, left untouched",
+          "items": {
+            "$ref": "#/definitions/MigrateAbiMismatch"
+          },
+          "type": "array"
+        },
+        "accepted": {
+          "description": "False when any blocking error exists: the whole file is rejected",
+          "type": "boolean"
+        },
+        "errors": {
+          "items": {
+            "$ref": "#/definitions/FindingDto"
+          },
+          "type": "array"
+        },
+        "fingerprint": {
+          "description": "sha256 of the canonical CSV of the table that was analysed; absent when the file could not be read",
+          "type": "string"
+        },
+        "multi_row": {
+          "description": "MIG-W03: BINs shared by several rows",
+          "items": {
+            "$ref": "#/definitions/MigrateMultiRow"
+          },
+          "type": "array"
+        },
+        "not_found": {
+          "description": "MIG-W01: BINs that are not in the table",
+          "items": {
+            "$ref": "#/definitions/MigrateNotFound"
+          },
+          "type": "array"
+        },
+        "range_events": {
+          "description": "MIG-W04: BINs outside their own range or also covered by other rows",
+          "items": {
+            "$ref": "#/definitions/MigrateRangeEvent"
+          },
+          "type": "array"
+        },
+        "summary_by_code": {
+          "additionalProperties": {
+            "description": "Number of findings per code, MIG-W01/W02/W04 counted from their sections",
+            "format": "int32",
+            "type": "integer"
+          },
+          "description": "Number of findings per code, MIG-W01/W02/W04 counted from their sections",
+          "type": "object"
+        },
+        "updates": {
+          "description": "Rows whose ABI would change",
+          "items": {
+            "$ref": "#/definitions/MigrateUpdate"
+          },
+          "type": "array"
+        },
+        "warnings": {
+          "description": "Findings with a message (MIG-W03, MIG-W05)",
+          "items": {
+            "$ref": "#/definitions/FindingDto"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "abi_mismatches",
+        "accepted",
+        "errors",
+        "info",
+        "multi_row",
+        "not_found",
+        "range_events",
+        "summary_by_code",
+        "updates",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "MigrateMultiRow": {
+      "description": "MIG-W03: BINs shared by several rows",
+      "properties": {
+        "bin": {
+          "type": "string"
+        },
+        "total": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "updated": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "MigrateNotFound": {
+      "description": "MIG-W01: BINs that are not in the table",
+      "properties": {
+        "bin": {
+          "type": "string"
+        },
+        "expected_abi": {
+          "type": "string"
+        },
+        "row": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "MigrateRangeEvent": {
+      "description": "MIG-W04: BINs outside their own range or also covered by other rows",
+      "properties": {
+        "additional": {
+          "items": {
+            "$ref": "#/definitions/MigrateRowSummary"
+          },
+          "type": "array"
+        },
+        "bin": {
+          "type": "string"
+        },
+        "padded_bin": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/definitions/MigrateRowSummary"
+        },
+        "source_in_range": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "MigrateRowSummary": {
+      "properties": {
+        "abi": {
+          "type": "string"
+        },
+        "high_range": {
+          "type": "string"
+        },
+        "low_range": {
+          "type": "string"
+        },
+        "partition_key": {
+          "type": "string"
+        },
+        "row_key": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "MigrateUpdate": {
+      "description": "Rows whose ABI would change",
+      "properties": {
+        "abi_from": {
+          "type": "string"
+        },
+        "abi_to": {
+          "type": "string"
+        },
+        "bin": {
+          "type": "string"
+        },
+        "partition_key": {
+          "type": "string"
+        },
+        "row": {
+          "description": "Line of the CSV (header = 1)",
+          "format": "int32",
+          "type": "integer"
+        },
+        "row_key": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Operation": {
+      "properties": {
+        "kind": {
+          "description": "insert, update or delete",
+          "type": "string"
+        },
+        "partition_key": {
+          "description": "Key of the row to update or delete",
+          "type": "string"
+        },
+        "row_key": {
+          "description": "Key of the row to update or delete",
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": {
+            "description": "insert: BIN, ABI, CIRCUIT, LOW_RANGE, HIGH_RANGE, PRODUCT_CATEGORY (and optionally PRODUCT_TYPE, PRODUCT_CODE); update: only the columns to change (the keys cannot change); delete: not used",
+            "type": "string"
+          },
+          "description": "insert: BIN, ABI, CIRCUIT, LOW_RANGE, HIGH_RANGE, PRODUCT_CATEGORY (and optionally PRODUCT_TYPE, PRODUCT_CODE); update: only the columns to change (the keys cannot change); delete: not used",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "OverlapDto": {
+      "properties": {
+        "abi": {
+          "type": "string"
+        },
+        "bin": {
+          "type": "string"
+        },
+        "conflicts": {
+          "items": {
+            "$ref": "#/definitions/Conflict"
+          },
+          "type": "array"
+        },
+        "high_range": {
+          "type": "string"
+        },
+        "low_range": {
+          "type": "string"
+        },
+        "padded_bin": {
+          "description": "BIN extended to 19 digits with zeros, as afm-calculator looks it up",
+          "type": "string"
+        },
+        "row": {
+          "description": "Line of the Excel file",
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "abi",
+        "bin",
+        "conflicts",
+        "high_range",
+        "low_range",
+        "padded_bin",
+        "row"
+      ],
+      "type": "object"
+    },
     "Pa": {
       "properties": {
         "capDomicilioFiscale": {
@@ -19097,6 +21706,128 @@
       },
       "required": [
         "payment_types"
+      ],
+      "type": "object"
+    },
+    "RestoreAnalysis": {
+      "properties": {
+        "info": {
+          "$ref": "#/definitions/BinTableInfo"
+        },
+        "accepted": {
+          "description": "False when a blocking error exists (RST-E04): nothing would be written",
+          "type": "boolean"
+        },
+        "backup": {
+          "$ref": "#/definitions/BackupDto"
+        },
+        "errors": {
+          "items": {
+            "$ref": "#/definitions/FindingDto"
+          },
+          "type": "array"
+        },
+        "fingerprint": {
+          "description": "sha256 of the canonical CSV of the table that was analysed",
+          "type": "string"
+        },
+        "note": {
+          "description": "How to read a backup",
+          "type": "string"
+        },
+        "to_delete": {
+          "description": "Rows in the table and not in the backup",
+          "items": {
+            "additionalProperties": {
+              "description": "Rows in the table and not in the backup",
+              "type": "string"
+            },
+            "description": "Rows in the table and not in the backup",
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "to_insert": {
+          "description": "Rows in the backup and not in the table",
+          "items": {
+            "additionalProperties": {
+              "description": "Rows in the backup and not in the table",
+              "type": "string"
+            },
+            "description": "Rows in the backup and not in the table",
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "to_replace": {
+          "description": "Rows in both with different content (backup version)",
+          "items": {
+            "additionalProperties": {
+              "description": "Rows in both with different content (backup version)",
+              "type": "string"
+            },
+            "description": "Rows in both with different content (backup version)",
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "unchanged": {
+          "description": "Rows already equal to the backup, not written",
+          "format": "int32",
+          "type": "integer"
+        },
+        "warnings": {
+          "description": "RST-W01 and RST-W02",
+          "items": {
+            "$ref": "#/definitions/FindingDto"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "accepted",
+        "backup",
+        "errors",
+        "fingerprint",
+        "info",
+        "note",
+        "to_delete",
+        "to_insert",
+        "to_replace",
+        "unchanged",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "RestoreAnalyzeRequest": {
+      "properties": {
+        "backup_name": {
+          "description": "Blob name from the list of backups, or just yyyyMMddTHHmmssZ_operation.csv",
+          "type": "string"
+        }
+      },
+      "required": [
+        "backup_name"
+      ],
+      "type": "object"
+    },
+    "RestoreApplyRequest": {
+      "properties": {
+        "backup_name": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "description": "Fingerprint returned by the analysis of the same backup",
+          "type": "string"
+        },
+        "label": {
+          "description": "Free text stored with the pre-restore backup (max 200 characters)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "backup_name",
+        "fingerprint"
       ],
       "type": "object"
     },
@@ -19953,6 +22684,10 @@
     {
       "description": "Everything about Iban",
       "name": "Ibans"
+    },
+    {
+      "description": "BIN ranges used by afm-calculator",
+      "name": "BIN Table"
     },
     {
       "description": "Everything about Batch Operation",

@@ -281,6 +281,34 @@ public enum AppError {
   MAINTENANCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Maintenance not found", "The maintenance with the provided id %s was not found"),
 
 
+  BIN_TABLE_NOT_CONFIGURED(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      "BIN table not configured",
+      "The BIN table is not configured for this environment"),
+
+  BIN_TABLE_CHANGED(
+      HttpStatus.CONFLICT,
+      "BIN table changed",
+      "The BIN table changed after the analysis: analyze again before applying"),
+
+  BIN_TABLE_PLAN_REJECTED(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      "BIN table plan rejected",
+      "The plan has blocking errors, nothing was written: %s"),
+
+  BIN_TABLE_BACKUP_FAILED(
+      HttpStatus.INTERNAL_SERVER_ERROR,
+      "BIN table backup failed",
+      "The backup of the BIN table could not be stored, nothing was written"),
+
+  BIN_TABLE_BACKUP_NOT_FOUND(
+      HttpStatus.NOT_FOUND, "BIN table backup not found", "[RST-E01] No backup named %s"),
+
+  BIN_TABLE_BACKUP_INVALID(
+      HttpStatus.UNPROCESSABLE_ENTITY, "BIN table backup not usable", "%s"),
+
+  BIN_TABLE_BAD_REQUEST(HttpStatus.BAD_REQUEST, "BIN table bad request", "%s"),
+
   UNKNOWN(null, null, null);
 
   public final HttpStatus httpStatus;
