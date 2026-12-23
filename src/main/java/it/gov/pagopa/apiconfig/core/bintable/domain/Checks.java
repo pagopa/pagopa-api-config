@@ -37,8 +37,10 @@ public final class Checks {
           check(
               "ADD-E13",
               "A row with the same key (PartitionKey and RowKey equal to the BIN) already exists"),
+          check("ADD-E14", "BIN is empty on a row that has an ABI or a range"),
           check("ADD-W01", "PRODUCT_CATEGORY is not one of P, C, D, R"),
-          check("ADD-W02", "The range of a new row overlaps rows of other ABIs"));
+          check("ADD-W02", "The range of a new row overlaps rows of other ABIs"),
+          check("ADD-W03", "An update deletes rows of the table that have an empty BIN (PartitionKey)"));
 
   public static final Map<String, Check> MIGRATE_CHECKS =
       catalog(

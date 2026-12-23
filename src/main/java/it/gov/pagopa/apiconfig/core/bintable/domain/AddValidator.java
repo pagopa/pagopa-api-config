@@ -6,13 +6,15 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Syntactic checks on the rows read from the {@code add} input file, ported from {@code
  * binmgr/validation.py}. Pure functions: they never look at the table.
  *
  * <p>Row numbers are {@code index + 2} so they match the line in Excel (the header is line 1).
- * Rows whose BIN is blank are ignored, without shifting the row numbers.
+ * Rows whose BIN is blank are skipped by the value checks without shifting the row numbers; {@link
+ * #checkBinColumns} rejects the ones that carry data.
  */
 public final class AddValidator {
 
@@ -32,16 +34,29 @@ public final class AddValidator {
             Level.ERROR, null, "Missing required column(s): " + String.join(", ", missing), code));
   }
 
-  /** BIN: digits only and at most 8 of them (E04, E05). ABI: not empty (E06). */
+  /**
+   * BIN: digits only and at most 8 of them (E04, E05). ABI: not empty (E06). No BIN on a row with
+   * data (E14).
+   */
   public static List<Finding> checkBinColumns(List<Map<String, String>> rows) {
     List<Finding> findings = new ArrayList<>();
     for (int index = 0; index < rows.size(); index++) {
       Map<String, String> row = rows.get(index);
       String bin = text(row, "BIN");
+      int line = index + 2;
       if (bin.isEmpty()) {
+        // A blank spreadsheet line is fine; a line with data and no BIN is not. Its ABI would still
+        // count for update, deleting every row of that ABI without inserting anything.
+        List<String> filled =
+            Stream.of("ABI", "LOW_RANGE", "HIGH_RANGE")
+                .filter(column -> !text(row, column).isEmpty())
+                .toList();
+        if (!filled.isEmpty()) {
+          findings.add(
+              error(line, "BIN is empty but " + String.join(", ", filled) + " is filled", "ADD-E14"));
+        }
         continue;
       }
-      int line = index + 2;
       if (!isDigits(bin)) {
         findings.add(error(line, "BIN '" + bin + "' is not a plain digit string", "ADD-E04"));
       } else if (bin.length() > MAX_BIN_LENGTH) {

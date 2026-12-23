@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /**
  * Decides what {@code add} would do, without touching anything. Port of {@code plan_add} of
@@ -25,6 +26,9 @@ public final class AddPlanner {
 
   /** Values used in the table: P prepaid, C credit, D debit, R revolving. Others are only reported. */
   private static final List<String> PRODUCT_CATEGORIES = List.of("P", "C", "D", "R");
+
+  /** How many RowKeys the warning on the deleted rows without a BIN lists. */
+  private static final int MAX_LISTED_ORPHANS = 5;
 
   private AddPlanner() {}
 
@@ -63,6 +67,7 @@ public final class AddPlanner {
         (abis.contains(AddValidator.text(entity, "ABI")) ? deleted : kept).add(entity);
       }
       plan.setReplacedAbis(abis, deleted);
+      warnAboutDeletedRowsWithoutBin(plan, deleted);
       working.clear();
       working.addAll(kept);
     }
@@ -140,6 +145,29 @@ public final class AddPlanner {
     }
     plan.sortFindings();
     return plan;
+  }
+
+  /** Rows without a BIN can't be recreated from a file: the operator must see they are going. */
+  private static void warnAboutDeletedRowsWithoutBin(
+      AddPlan plan, List<Map<String, String>> deleted) {
+    List<Map<String, String>> orphans =
+        deleted.stream().filter(e -> AddValidator.text(e, "PartitionKey").isEmpty()).toList();
+    if (orphans.isEmpty()) {
+      return;
+    }
+    String examples =
+        orphans.stream()
+            .limit(MAX_LISTED_ORPHANS)
+            .map(e -> e.getOrDefault("RowKey", "") + " (ABI " + e.getOrDefault("ABI", "") + ")")
+            .collect(Collectors.joining(", "));
+    plan.addFinding(
+        new Finding(
+            Level.WARNING,
+            null,
+            "--update deletes " + orphans.size() + " row(s) with an empty BIN (PartitionKey). RowKey: "
+                + examples
+                + (orphans.size() > MAX_LISTED_ORPHANS ? ", ..." : ""),
+            "ADD-W03"));
   }
 
   /** Sorted distinct non-empty ABIs of the file (blank-BIN rows included, as in the CLI). */

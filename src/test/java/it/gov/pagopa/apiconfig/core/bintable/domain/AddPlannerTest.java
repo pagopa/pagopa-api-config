@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -246,9 +247,9 @@ class AddPlannerTest {
 
   @Test
   void aBlankBinLineIsSkippedButKeepsTheRowNumbers() {
-    Map<String, String> blank = fileRow("", "07601");
-    blank.put("LOW_RANGE", "0000000000000000000");
-    blank.put("HIGH_RANGE", "9999999999999999999");
+    Map<String, String> blank = fileRow("", "");
+    blank.put("LOW_RANGE", "");
+    blank.put("HIGH_RANGE", "");
 
     AddPlan plan =
         AddPlanner.plan(List.of(fileRow("402360", "07601"), blank, rowWithBadBin("40236x", "07601")), List.of(), false);
@@ -285,5 +286,67 @@ class AddPlannerTest {
 
     assertEquals(List.of(), errors(plan));
     assertEquals(List.of("402360/402360"), keys(plan.toInsert()));
+  }
+
+  // ---- rows without a BIN -------------------------------------------------------------------
+
+  @Test
+  void updateNeverDeletesTheAbiOfARowWithoutBin() {
+    Map<String, String> noBin = fileRow("", "22222");
+    noBin.put("LOW_RANGE", "");
+    noBin.put("HIGH_RANGE", "");
+    AddPlan plan =
+        AddPlanner.plan(
+            List.of(fileRow("402360", "07601"), noBin),
+            List.of(tableRow("600000", "22222")),
+            true);
+    assertEquals(List.of("ADD-E14@3"), errors(plan));
+    assertTrue(plan.toDelete().isEmpty());
+    assertTrue(plan.toInsert().isEmpty());
+  }
+
+  @Test
+  void updateWarnsAboutTheDeletedRowsThatHaveNoBin() {
+    Map<String, String> orphan = tableRow("500000", "07601");
+    orphan.put("PartitionKey", "");
+    orphan.put("RowKey", "orphan");
+    AddPlan plan =
+        AddPlanner.plan(
+            List.of(fileRow("402360", "07601")),
+            List.of(tableRow("402361", "07601"), orphan),
+            true);
+    assertEquals(List.of("ADD-W03@null"), warnings(plan));
+    assertEquals(
+        "--update deletes 1 row(s) with an empty BIN (PartitionKey). RowKey: orphan (ABI 07601)",
+        plan.findings().get(0).message());
+    assertEquals(2, plan.toDelete().size());
+    assertFalse(plan.hasErrors());
+  }
+
+  @Test
+  void theWarningOnRowsWithoutBinListsOnlyTheFirstFiveRowKeys() {
+    List<Map<String, String>> current = new ArrayList<>();
+    for (int i = 1; i <= 6; i++) {
+      Map<String, String> orphan = tableRow("50000" + i, "07601");
+      orphan.put("PartitionKey", "");
+      orphan.put("RowKey", "orphan" + i);
+      current.add(orphan);
+    }
+    String message =
+        AddPlanner.plan(List.of(fileRow("402360", "07601")), current, true).findings().get(0).message();
+    assertTrue(message.contains("6 row(s)"));
+    assertTrue(message.endsWith("orphan5 (ABI 07601), ..."));
+    assertFalse(message.contains("orphan6"));
+  }
+
+  @Test
+  void noWarningOnRowsWithoutBinWithoutUpdateOrForOtherAbis() {
+    Map<String, String> orphan = tableRow("500000", "99999");
+    orphan.put("PartitionKey", "");
+    Map<String, String> sameAbi = new LinkedHashMap<>(orphan);
+    sameAbi.put("ABI", "07601");
+    List<Map<String, String>> file = List.of(fileRow("402360", "07601"));
+    assertFalse(warnings(AddPlanner.plan(file, List.of(orphan), true)).contains("ADD-W03@null"));
+    assertFalse(warnings(AddPlanner.plan(file, List.of(sameAbi), false)).contains("ADD-W03@null"));
   }
 }

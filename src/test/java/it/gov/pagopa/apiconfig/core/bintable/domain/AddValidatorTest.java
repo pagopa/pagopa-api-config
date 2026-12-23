@@ -102,4 +102,17 @@ class AddValidatorTest {
         List.of(row("40236x", "1", "4023600000000000000", "4023609999999999999"), row("402360", "1", "402360", "x"));
     assertEquals(List.of(), codes(AddValidator.checkRangePrecision(rows)));
   }
+
+  @Test
+  void aRowWithDataButNoBinIsE14AndNamesTheFilledColumns() {
+    List<Map<String, String>> rows =
+        List.of(
+            row("", "22222", "", ""), // line 2
+            row("", "", "4023600000000000000", ""), // line 3
+            row(" ", "", "", "4023609999999999999"), // line 4
+            row("", " ", "", "")); // blank line: ignored
+    List<Finding> findings = AddValidator.checkBinColumns(rows);
+    assertEquals(List.of("ADD-E14@2", "ADD-E14@3", "ADD-E14@4"), codes(findings));
+    assertEquals("BIN is empty but ABI is filled", findings.get(0).message());
+  }
 }
